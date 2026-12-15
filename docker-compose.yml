@@ -1,0 +1,28 @@
+# Local development database.
+#
+# Production deployment uses the full stack (app + database) in its own
+# docker-compose.yml on the server. This file only runs Postgres for local work.
+#
+# Credentials match the DATABASE_URL in .env.example:
+#   postgres://angel:angel@localhost:5432/angel_network_os
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: angel-network-os-postgres
+    environment:
+      POSTGRES_USER: angel
+      POSTGRES_PASSWORD: angel
+      POSTGRES_DB: angel_network_os
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U angel -d angel_network_os"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres_data:
