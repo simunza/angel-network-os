@@ -21,6 +21,34 @@ See [docs/mvp-scope.md](docs/mvp-scope.md) for what the first release includes.
 
 Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL with Drizzle ORM, magic-link login, S3-compatible storage (Cloudflare R2 by default), Resend for email, and Docker Compose for deployment.
 
+## Local development
+
+You need Node.js and npm, and Docker with Compose for the local PostgreSQL database (OrbStack or Docker Desktop both work).
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Create .env and set a real AUTH_SECRET
+cp .env.example .env
+openssl rand -base64 32   # paste this as AUTH_SECRET
+
+# 3. Start PostgreSQL
+docker compose up -d
+
+# 4. Run the app
+npm run dev
+```
+
+The app runs at http://localhost:3000. PostgreSQL listens on `localhost:5432` with the credentials in `.env.example`. The database is created on first start; `docker compose down` stops it without deleting the data.
+
+Useful checks:
+
+```bash
+npm run build   # production build
+npm run lint    # ESLint
+```
+
 ## Documentation
 
 | Document | What it covers |
