@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Next.js and build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local data, uploads and exports: never commit network data
+/data/
+/uploads/
+/exports/
+*.csv
+!docs/**/*.csv
+!seed/**/*.csv
+*.dump
+*.sql.gz
+
+# Logs and OS files
+*.log
+npm-debug.log*
+.DS_Store
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
