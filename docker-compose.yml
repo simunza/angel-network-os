@@ -15,7 +15,9 @@ services:
       POSTGRES_PASSWORD: angel
       POSTGRES_DB: angel_network_os
     ports:
-      - "5432:5432"
+      # Bound to localhost only, so other machines on the network can't connect
+      # with these development credentials.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
