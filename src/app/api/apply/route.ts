@@ -1,0 +1,355 @@
+import { and, eq } from "drizzle-orm";
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import {
+  deals,
+  documents,
+  emailTemplates,
+  folders,
+  messages,
+  networkSettings,
+} from "@/db/schema";
+import { writeAuditLog } from "@/lib/audit";
+import { intakeEmailLimiter, intakeIpLimiter } from "@/lib/auth/rate-limit";
+import { resolvePublicNetwork } from "@/lib/auth/tenant";
+import { buildIntakeSchema } from "@/lib/deals/intake";
+import { sendTransactionalEmail } from "@/lib/email/send";
+import { renderTemplate } from "@/lib/email/templates";
+import { parseNetworkSettings } from "@/lib/settings/schema";
+import {
+  deletePrivateObject,
+  putPrivateObject,
+} from "@/lib/storage/s3";
+import {
+  generateStorageKey,
+  validateUploadedFile,
+} from "@/lib/storage/validation";
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const hostHeader = request.headers.get("host");
+  const network = await resolvePublicNetwork(hostHeader);
+  if (!network) {
+    return NextResponse.json(
+      { error: "Network could not be resolved." },
+      { status: 404 }
+    );
+  }
+
+  const [settingsRow] = await db
+    .select()
+    .from(networkSettings)
+    .where(eq(networkSettings.networkId, network.id))
+    .limit(1);
+
+  const settings = parseNetworkSettings(settingsRow?.settings ?? {});
+  if (!settings.deals.intakeOpen) {
+    return NextResponse.json(
+      { error: settings.deals.intakeClosedMessage },
+      { status: 403 }
+    );
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid multipart form submission." },
+      { status: 400 }
+    );
+  }
+
+  // Honeypot check: silently reject automated bots without leaking details
+  const honeypot = String(formData.get("website") ?? "").trim();
+  if (honeypot.length > 0) {
+    return NextResponse.json({ ok: true }, { status: 201 });
+  }
+
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const rawEmail = String(formData.get("founderEmail") ?? "").trim().toLowerCase();
+
+  if (!intakeIpLimiter.check(`intake-ip:${ip}`).allowed) {
+    return NextResponse.json(
+      { error: "Too many applications from this address. Please try again later." },
+      { status: 429 }
+    );
+  }
+  if (rawEmail && !intakeEmailLimiter.check(`intake-email:${rawEmail}`).allowed) {
+    return NextResponse.json(
+      { error: "Too many applications for this email address. Please try again later." },
+      { status: 429 }
+    );
+  }
+
+  const intakeSchema = buildIntakeSchema(settings);
+  const parsed = intakeSchema.safeParse({
+    companyName: formData.get("companyName"),
+    founderName: formData.get("founderName"),
+    founderEmail: formData.get("founderEmail"),
+    founderPhone: formData.get("founderPhone") ?? undefined,
+    country: formData.get("country"),
+    city: formData.get("city") ?? undefined,
+    sector: formData.get("sector"),
+    stage: formData.get("stage"),
+    currency: formData.get("currency"),
+    askAmount: formData.get("askAmount"),
+    instrument: formData.get("instrument"),
+    summary: formData.get("summary"),
+    consentAccepted: formData.get("consentAccepted"),
+  });
+
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    return NextResponse.json(
+      {
+        error: firstIssue?.message ?? "Please check the highlighted fields.",
+        issues: parsed.error.issues.map((i) => ({
+          field: i.path.join("."),
+          message: i.message,
+        })),
+      },
+      { status: 400 }
+    );
+  }
+
+  const maxSizeBytes = settings.deals.maxDeckSizeMb * 1024 * 1024;
+  const deckEntry = formData.get("deck");
+  if (!(deckEntry instanceof File) || deckEntry.size === 0) {
+    return NextResponse.json(
+      { error: "Please attach your pitch deck PDF." },
+      { status: 400 }
+    );
+  }
+
+  const deckBytes = Buffer.from(await deckEntry.arrayBuffer());
+  const deckValidation = validateUploadedFile(deckBytes, {
+    field: "deck",
+    fileName: deckEntry.name,
+    declaredMimeType: deckEntry.type,
+    maxSizeBytes,
+  });
+  if (!deckValidation.ok) {
+    return NextResponse.json({ error: deckValidation.reason }, { status: 400 });
+  }
+
+  const financialsEntry = formData.get("financials");
+  let financialsPayload: {
+    fileName: string;
+    bytes: Buffer;
+    mimeType: string;
+    sizeBytes: number;
+  } | null = null;
+
+  if (financialsEntry instanceof File && financialsEntry.size > 0) {
+    const finBytes = Buffer.from(await financialsEntry.arrayBuffer());
+    const finValidation = validateUploadedFile(finBytes, {
+      field: "financials",
+      fileName: financialsEntry.name,
+      declaredMimeType: financialsEntry.type,
+      maxSizeBytes,
+    });
+    if (!finValidation.ok) {
+      return NextResponse.json({ error: finValidation.reason }, { status: 400 });
+    }
+    financialsPayload = {
+      fileName: financialsEntry.name,
+      bytes: finBytes,
+      mimeType: finValidation.mimeType,
+      sizeBytes: finValidation.sizeBytes,
+    };
+  } else if (settings.deals.financialStatementsRequired) {
+    return NextResponse.json(
+      { error: "Financial statements are required by this network." },
+      { status: 400 }
+    );
+  }
+
+  const [inboxFolder] = await db
+    .select({ id: folders.id })
+    .from(folders)
+    .where(and(eq(folders.networkId, network.id), eq(folders.type, "inbox")))
+    .limit(1);
+
+  if (!inboxFolder) {
+    return NextResponse.json(
+      { error: "Network intake folder is not configured." },
+      { status: 500 }
+    );
+  }
+
+  const uploadedKeys: string[] = [];
+  const deckKey = generateStorageKey(network.slug);
+  const financialsKey = financialsPayload
+    ? generateStorageKey(network.slug)
+    : null;
+
+  try {
+    await putPrivateObject({
+      key: deckKey,
+      body: deckBytes,
+      contentType: deckValidation.mimeType,
+    });
+    uploadedKeys.push(deckKey);
+
+    if (financialsPayload && financialsKey) {
+      await putPrivateObject({
+        key: financialsKey,
+        body: financialsPayload.bytes,
+        contentType: financialsPayload.mimeType,
+      });
+      uploadedKeys.push(financialsKey);
+    }
+  } catch (err) {
+    await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
+    console.error("Storage upload failed:", err);
+    return NextResponse.json(
+      { error: "Unable to store uploaded documents right now." },
+      { status: 503 }
+    );
+  }
+
+  const now = new Date();
+  let createdDealId: string;
+
+  try {
+    createdDealId = await db.transaction(async (tx) => {
+      const [deal] = await tx
+        .insert(deals)
+        .values({
+          networkId: network.id,
+          folderId: inboxFolder.id,
+          companyName: parsed.data.companyName,
+          founderName: parsed.data.founderName,
+          founderEmail: parsed.data.founderEmail,
+          founderPhone: parsed.data.founderPhone,
+          country: parsed.data.country,
+          city: parsed.data.city,
+          sector: parsed.data.sector,
+          stage: parsed.data.stage,
+          askAmount: parsed.data.askAmount,
+          currency: parsed.data.currency,
+          instrument: parsed.data.instrument,
+          summary: parsed.data.summary,
+          consentVersion: settingsRow?.consentVersion ?? 1,
+          consentedAt: now,
+          source: "form",
+          folderChangedAt: now,
+        })
+        .returning({ id: deals.id });
+
+      await tx.insert(documents).values({
+        networkId: network.id,
+        dealId: deal.id,
+        kind: "deck",
+        storageKey: deckKey,
+        fileName: deckEntry.name,
+        mimeType: deckValidation.mimeType,
+        sizeBytes: deckValidation.sizeBytes,
+        uploadedBy: null,
+      });
+
+      if (financialsPayload && financialsKey) {
+        await tx.insert(documents).values({
+          networkId: network.id,
+          dealId: deal.id,
+          kind: "financials",
+          storageKey: financialsKey,
+          fileName: financialsPayload.fileName,
+          mimeType: financialsPayload.mimeType,
+          sizeBytes: financialsPayload.sizeBytes,
+          uploadedBy: null,
+        });
+      }
+
+      await writeAuditLog(tx, {
+        networkId: network.id,
+        actorId: null,
+        action: "deal.submitted",
+        entityType: "deal",
+        entityId: deal.id,
+        metadata: {
+          sector: parsed.data.sector,
+          stage: parsed.data.stage,
+          currency: parsed.data.currency,
+          consentVersion: settingsRow?.consentVersion ?? 1,
+        },
+        ipAddress: ip === "local" ? null : ip,
+      });
+
+      return deal.id;
+    });
+  } catch (err) {
+    await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
+    console.error("Deal persistence failed:", err);
+    return NextResponse.json(
+      { error: "Unable to save your application. Please try again." },
+      { status: 500 }
+    );
+  }
+
+  const [tpl] = await db
+    .select()
+    .from(emailTemplates)
+    .where(
+      and(
+        eq(emailTemplates.networkId, network.id),
+        eq(emailTemplates.key, "application_received"),
+        eq(emailTemplates.locale, settings.identity.defaultLocale)
+      )
+    )
+    .limit(1);
+
+  const vars = {
+    company_name: parsed.data.companyName,
+    founder_name: parsed.data.founderName,
+    network_name: network.name,
+  };
+  const subject = renderTemplate(
+    tpl?.subject ?? "Application received — {{company_name}}",
+    vars
+  );
+  const body = renderTemplate(
+    tpl?.body ??
+      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
+    vars
+  );
+
+  let status: "sent" | "failed" = "sent";
+  let providerId: string | null = null;
+  let sentAt: Date | null = new Date();
+  try {
+    const emailResult = await sendTransactionalEmail({
+      toEmail: parsed.data.founderEmail,
+      subject,
+      text: body,
+      redactLogDetails: false,
+    });
+    providerId = emailResult.messageId ?? null;
+  } catch {
+    status = "failed";
+    sentAt = null;
+  }
+
+  await db.insert(messages).values({
+    networkId: network.id,
+    dealId: createdDealId,
+    templateKey: "application_received",
+    toEmail: parsed.data.founderEmail,
+    subject,
+    body,
+    sentBy: null,
+    providerId,
+    status,
+    sentAt,
+  });
+
+  return NextResponse.json(
+    {
+      ok: true,
+      dealId: createdDealId,
+      email: parsed.data.founderEmail,
+    },
+    { status: 201 }
+  );
+}
