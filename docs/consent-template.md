@@ -10,7 +10,7 @@ Replace the words in `{{double braces}}`. Settings fills in `{{network_name}}` a
 
 **{{network_name}}** collects the information in this form, and the files you upload, to decide whether to invite you to pitch to our members.
 
-**Who sees it.** Our coordinator and investment analyst see everything. If your application moves forward, members of our {{committee_names}} see your company details and documents. Your email address and phone number are shared only with our staff. If you reach the investment stage, angel members of the network see a summary and your pitch deck.
+**Who sees it.** Our coordinator and investment analyst see everything. If your application moves forward, members of our {{committee_names}} see your company details and documents. Your email address and phone number are shared only with our staff. When a deal is shared with our angel members, they see a summary and your pitch deck.
 
 **Where it is kept.** On our own platform, run by {{network_name}}, with storage hosted by {{storage_provider}} in {{storage_region}}. Documents are never published, and links to them expire after a few minutes.
 

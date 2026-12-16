@@ -1,6 +1,6 @@
 # MVP scope
 
-> **Proposed.** The maintainer confirms this list before Week 1.
+> **Confirmed.** This defines the first release scope before Week 1.
 
 The MVP includes what the [demo script](demo-script.md) needs, plus a few foundations that are much harder to add later. Everything else waits until after the first network has seen the demo and given feedback.
 

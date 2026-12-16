@@ -1,6 +1,6 @@
 # Network settings
 
-Anything that differs from one network to another lives here, not in code. The admin edits these in the Settings screen. They are stored per network (see `network_settings` in [schema.md](schema.md)). Server configuration such as API keys lives in `.env`, not here.
+Anything that differs from one network to another lives here, not in code. The admin edits these in the Settings screen. General settings are stored per network in `network_settings` (see [schema.md](schema.md)), while folders, committees, and email templates live in their own normalized tables (`folders`, `committees`, `email_templates`). Server configuration such as API keys lives in `.env`, not here.
 
 **MVP** means the admin can change the setting in the first release. **Fixed** means the MVP uses the default shown, and the setting becomes editable later.
 
@@ -77,7 +77,7 @@ Each template has a subject and a body in Markdown, with placeholders such as `{
 | `invited_to_pitch` | Admin or analyst sends it | MVP |
 | `more_information` | Admin or analyst sends it | MVP |
 | `rejected` | Admin or analyst sends it after a move to Rejected | MVP |
-| `invested` | Admin sends it after a move to Invested | MVP |
+| `invested` | Admin only sends it after a move to Invested | MVP |
 | `deal_match_alert` | Admin alerts matched angels | MVP |
 | `report_received` | A portfolio company submits a report | MVP |
 | `report_due` | Reminder before a report is due | Later |

@@ -28,7 +28,7 @@ Chipo assigns MaizeLink to Daniel. Daniel opens it, reads the deck in the viewer
 - [ ] Each move is recorded on the deal's timeline with who and when.
 - [ ] The founder gets the "shortlisted" email when the deal moves forward, after the analyst or admin chooses to send it.
 
-## Scene 3: Rejecting in bulk (2 min)
+## Scene 3: Rejecting a deal (2 min)
 
 Chipo selects PayKwacha in the Inbox, moves it to Rejected and picks the reason "Outside mandate". She sends the rejection email from the template.
 
