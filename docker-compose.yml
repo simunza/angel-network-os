@@ -34,5 +34,22 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: angel-network-os-rustfs
+    environment:
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: angel
+      RUSTFS_SECRET_KEY: angelrustfs
+    ports:
+      # Bound to localhost only for local S3-compatible document storage.
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rustfs_data:/data
+
 volumes:
   postgres_data:
+  rustfs_data:
