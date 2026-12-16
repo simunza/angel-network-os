@@ -1,0 +1,36 @@
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  APP_URL: z.string().url().default("http://localhost:3000"),
+  AUTH_SECRET: z.string().min(16).default("dev-secret-change-me-at-least-32-chars"),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default("postgres://angel:angel@127.0.0.1:5432/angel_network_os"),
+  STORAGE_ENDPOINT: z.string().optional(),
+  STORAGE_REGION: z.string().default("auto"),
+  STORAGE_BUCKET: z.string().optional(),
+  STORAGE_ACCESS_KEY_ID: z.string().optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
+  STORAGE_SIGNED_URL_TTL: z.coerce.number().int().positive().default(300),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default("Angel Network OS <deals@example.org>"),
+  EMAIL_REPLY_TO: z.string().email().default("coordinator@example.org"),
+  MAIL_SMTP_URL: z.string().optional(),
+  BACKUP_BUCKET: z.string().optional(),
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+let cachedEnv: AppEnv | null = null;
+
+export function getEnv(): AppEnv {
+  if (cachedEnv) return cachedEnv;
+  cachedEnv = envSchema.parse(process.env);
+  return cachedEnv;
+}
+
+export function resetEnvCache(): void {
+  cachedEnv = null;
+}

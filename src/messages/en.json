@@ -1,0 +1,48 @@
+{
+  "app": {
+    "name": "Angel Network OS",
+    "tagline": "Self-hosted deal flow, committee review, and portfolio reporting."
+  },
+  "auth": {
+    "loginTitle": "Sign in to {networkName}",
+    "loginSubtitle": "Enter your email address and we will send you a single-use sign-in link valid for 15 minutes.",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "you@example.org",
+    "submitButton": "Send sign-in link",
+    "submittingButton": "Sending...",
+    "genericSent": "If an active account matches that email address, a sign-in link has been sent. It expires in 15 minutes.",
+    "rateLimited": "Too many sign-in attempts. Please wait a few minutes before trying again.",
+    "invalidEmail": "Please enter a valid email address.",
+    "invalidOrExpiredLink": "This sign-in link is invalid or has expired. Please request a new one.",
+    "signOut": "Sign out"
+  },
+  "dashboard": {
+    "welcome": "Welcome, {name}",
+    "roleLabel": "Role",
+    "networkLabel": "Network",
+    "statusFoundation": "Week 1 foundation active: PostgreSQL schema, magic-link sessions, server RBAC, audit logging, and Lakeside seed data are ready.",
+    "navImport": "Import Members & Portfolio (CSV)",
+    "navBackHome": "Back to workspace"
+  },
+  "import": {
+    "title": "Import Members & Portfolio Companies",
+    "subtitle": "Upload or paste CSV rows for your network. All imported records are scoped to {networkName} and recorded in the audit log.",
+    "kindLabel": "Import type",
+    "kindMembers": "Members & Committee Seats",
+    "kindPortfolio": "Portfolio Companies",
+    "csvLabel": "CSV content",
+    "fileLabel": "Or choose a .csv file",
+    "submitButton": "Run CSV Import",
+    "membersFormatHint": "Required columns: name, email, role (admin | analyst | member | portfolio_company). Optional: phone, committees (semicolon-separated).",
+    "portfolioFormatHint": "Required columns: name, instrument, amount, currency, invested_on (YYYY-MM-DD). Optional: sector, status (active | exited | written_off), investors (semicolon-separated emails), company_email.",
+    "successSummary": "Imported {created} created, {updated} updated.",
+    "validationErrorHeader": "Import blocked — please fix these rows:"
+  },
+  "roles": {
+    "admin": "Network Admin",
+    "analyst": "Analyst",
+    "member": "Angel Member",
+    "committee_member": "Committee Member",
+    "portfolio_company": "Portfolio Company"
+  }
+}

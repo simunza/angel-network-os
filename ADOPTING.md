@@ -27,7 +27,7 @@ Run the seed script to create the fictional Lakeside Angel Network, with sample 
 
 ## Moving from another tool *(planned)*
 
-The platform imports CSV exports of applications, members and portfolio companies. Run the new platform alongside your old tool for one full committee cycle before you switch your application link.
+The platform imports CSV exports of members and portfolio companies (past deals and committee history import comes after the MVP). Replies sent by applicants to `EMAIL_REPLY_TO` go directly to the coordinator's mailbox and are not pulled into the deal timeline in MVP. Run the new platform alongside your old tool for one full committee cycle before you switch your application link.
 
 ## Before you go live
 

@@ -9,15 +9,14 @@ Never replace these records with real data, even temporarily.
 | Setting | Value |
 | :--- | :--- |
 | Name | Lakeside Angel Network (LAN) |
-| Platform address | `demo.localhost:3000` in development |
+| Platform address | `localhost:3000` (or `demo.localhost:3000`) in development |
 | Currencies | ZMW (default), USD, KES |
 | Instruments | Equity, SAFE, Convertible Note, Debt, Revenue-Share / Royalty |
 | Committees | Pipeline Committee, Investment Committee |
-| Pledge-to-close target | 14 days |
 | Reporting cycle | Quarterly |
 | Intake | Open |
 
-Folders, in order: Inbox → Screening → Pipeline Committee Vote → Due Diligence → Investment Committee → Invested / Rejected / On Hold. Pipeline Committee Vote is linked to the Pipeline Committee, and Investment Committee to the Investment Committee. Only the Investment Committee folder is visible to members.
+Folders, in order: Inbox → Screening → Pipeline Committee Vote → Due Diligence → Investment Committee → Invested / Rejected / On Hold. Pipeline Committee Vote is linked to the Pipeline Committee (and `shortlisted` email template), and Investment Committee to the Investment Committee. Invested links to `invested`, and Rejected links to `rejected`. Only the Investment Committee folder is visible to members.
 
 Rejection reasons: Too early, Valuation, Outside mandate, Incomplete information, Other.
 
@@ -75,11 +74,11 @@ At least one deal sits in every folder, and the set covers every currency and in
 
 ## Portfolio
 
-| Company | Invested | Amount | Instrument | Investing angels | Reports |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| AquaFresh Fisheries | Mar 2025 | USD 60,000 | Equity | Ruth, Peter, Samuel | Up to date |
-| KopaRide | Sep 2025 | ZMW 900,000 | Convertible Note | Joseph, Brian, Esther | Last quarter overdue |
-| TutorBox | Jan 2026 | USD 25,000 | SAFE | Ama, Faith | Up to date. Uploads a new report live in scene 7. |
+| Company | Sector | Invested | Amount | Instrument | Investing angels | Reports |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| AquaFresh Fisheries | Agritech | Mar 2025 | USD 60,000 | Equity | Ruth, Peter, Samuel | Up to date |
+| KopaRide | Logistics | Sep 2025 | ZMW 900,000 | Convertible Note | Joseph, Brian, Esther | Last quarter overdue |
+| TutorBox | Education | Jan 2026 | USD 25,000 | SAFE | Ama, Faith | Up to date. Uploads a new report live in scene 7. |
 
 Portfolio company logins: `aquafresh@example.org`, `koparide@example.org`, `tutorbox@example.org`.
 

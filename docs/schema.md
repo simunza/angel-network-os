@@ -9,7 +9,7 @@ PostgreSQL, defined with Drizzle ORM. This document is the design; the Drizzle s
 - Every table has `created_at`; tables whose rows change also have `updated_at`. Both are `timestamptz`.
 - Money is stored as `numeric(14,2)` with a separate `currency` column (`char(3)`, ISO 4217). Amounts in different currencies are never added together; totals are shown per currency.
 - Lists that a network configures (sectors, stages, instruments) are stored as text and checked against `network_settings` in the application, not as database enums.
-- Auth tables (sessions, verification tokens) are created by the auth library and are not listed here.
+- Auth tables (`sessions`, `verification_tokens`) use custom Drizzle tables (listed below) so `(network_id, email)` uniqueness and immediate session revocation work natively.
 
 ## Diagram
 
@@ -62,6 +62,7 @@ One row per network. See [settings.md](settings.md) for what each value means.
 | settings | jsonb | Validated with a Zod schema in the app; has a `version` field for future changes |
 | consent_text | text | Markdown |
 | consent_version | integer | Increases each time the consent text changes |
+| created_at | timestamptz | |
 | updated_at | timestamptz | |
 | updated_by | uuid → users | |
 
@@ -79,6 +80,31 @@ People who can sign in. Applicants never sign in, so they are not users.
 | status | enum: `invited`, `active`, `disabled` | Disabled users can't sign in |
 | phone | text, nullable | |
 | last_sign_in_at | timestamptz, nullable | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
+
+### sessions
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| network_id | uuid | |
+| user_id | uuid → users | |
+| token_hash | text, unique | SHA-256 hash of session token |
+| expires_at | timestamptz | 30-day TTL |
+| created_at | timestamptz | |
+
+### verification_tokens
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| network_id | uuid | |
+| user_id | uuid → users | |
+| token_hash | text, unique | SHA-256 hash of single-use magic-link token |
+| expires_at | timestamptz | 15-minute TTL |
+| used_at | timestamptz, nullable | Set atomically on consumption |
+| created_at | timestamptz | |
 
 ### committees
 
@@ -89,6 +115,8 @@ People who can sign in. Applicants never sign in, so they are not users.
 | name | text | |
 | position | integer | Display order |
 | scorecard_criteria | jsonb | List of `{ key, label, description }`, each scored 1–5 |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### committee_members
 
@@ -96,7 +124,9 @@ People who can sign in. Applicants never sign in, so they are not users.
 | :--- | :--- | :--- |
 | committee_id | uuid | Primary key with user_id |
 | user_id | uuid | Must be a `member` |
-| is_chair | boolean | |
+| network_id | uuid | |
+| is_chair | boolean | Displayed in UI and decision records |
+| created_at | timestamptz | |
 
 ### folders
 
@@ -110,6 +140,8 @@ People who can sign in. Applicants never sign in, so they are not users.
 | committee_id | uuid, nullable | Required when type is `committee` |
 | visible_to_members | boolean | Members see deals in these folders, and matching runs when a deal enters one |
 | stage_email_template | text, nullable | Key of the template offered after a move into this folder |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### deals
 
@@ -137,6 +169,9 @@ People who can sign in. Applicants never sign in, so they are not users.
 | consented_at | timestamptz, nullable | |
 | source | enum: `form`, `import`, `manual` | |
 | folder_changed_at | timestamptz | |
+| rejected_at | timestamptz, nullable | Set when moved to `rejected`, cleared if moved back out; drives retention job |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### documents
 
@@ -152,6 +187,7 @@ People who can sign in. Applicants never sign in, so they are not users.
 | mime_type | text | |
 | size_bytes | integer | |
 | uploaded_by | uuid → users, nullable | Null when a founder uploaded through the form |
+| created_at | timestamptz | |
 
 ### notes
 
@@ -165,6 +201,8 @@ Private notes on a deal. Founders never see them.
 | author_id | uuid → users | |
 | folder_id | uuid | The folder the deal was in when the note was written |
 | body | text | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### email_templates
 
@@ -176,6 +214,8 @@ Private notes on a deal. Founders never see them.
 | locale | text | |
 | subject | text | |
 | body | text | Markdown with placeholders |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### messages
 
@@ -194,6 +234,7 @@ Every email sent about a deal.
 | provider_id | text, nullable | The email provider's message ID |
 | status | enum: `queued`, `sent`, `failed` | |
 | sent_at | timestamptz, nullable | |
+| created_at | timestamptz | |
 
 ### committee_reviews
 
@@ -211,44 +252,52 @@ One round of committee consideration of a deal. A deal usually has one review pe
 | opened_at | timestamptz | |
 | closed_at | timestamptz, nullable | |
 | closed_by | uuid → users, nullable | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### conflict_declarations
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
 | id | uuid | |
+| network_id | uuid | |
 | review_id | uuid | Unique with user_id |
 | user_id | uuid | |
 | has_conflict | boolean | `true` blocks this user's vote |
 | details | text, nullable | |
 | declared_at | timestamptz | |
+| created_at | timestamptz | |
 
 ### votes
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
 | id | uuid | |
+| network_id | uuid | |
 | review_id | uuid | Unique with user_id |
 | user_id | uuid | Must have declared no conflict |
 | scores | jsonb | `{ criterion_key: 1–5 }` |
 | decision | enum: `proceed`, `hold`, `reject` | |
 | comment | text, nullable | |
 | cast_at | timestamptz | Can't change after the review closes |
+| created_at | timestamptz | |
 
 ### commitments
 
-Indicative soft-circle amounts. Not binding, and no money moves through the platform.
+Indicative soft-circle amounts. Not binding, and no money moves through the platform. Partial unique index on `(deal_id, user_id) WHERE withdrawn_at IS NULL` allows re-committing after a withdrawal while keeping prior history.
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
 | id | uuid | |
 | network_id | uuid | |
-| deal_id | uuid | Unique with user_id |
+| deal_id | uuid | Unique active commitment with user_id (`WHERE withdrawn_at IS NULL`) |
 | user_id | uuid | |
 | amount | numeric(14,2) | |
 | currency | char(3) | Always the deal's currency |
 | show_name | boolean | Whether other members see who committed |
 | withdrawn_at | timestamptz, nullable | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### member_theses
 
@@ -264,6 +313,8 @@ Indicative soft-circle amounts. Not binding, and no money moves through the plat
 | ticket_currency | char(3), nullable | |
 | countries | char(2)[] | Stored now, used for matching later |
 | thesis_text | text, nullable | Free text; AI matching on it is a later phase |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### portfolio_companies
 
@@ -273,11 +324,14 @@ Indicative soft-circle amounts. Not binding, and no money moves through the plat
 | network_id | uuid | |
 | deal_id | uuid, nullable | Set when the company came through the pipeline |
 | name | text | |
+| sector | text | Required for sector reporting even when `deal_id` is null |
 | instrument | text | |
 | amount | numeric(14,2) | Total invested by network members |
 | currency | char(3) | |
 | invested_on | date | |
 | status | enum: `active`, `exited`, `written_off` | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### portfolio_investors
 
@@ -285,6 +339,8 @@ Indicative soft-circle amounts. Not binding, and no money moves through the plat
 | :--- | :--- | :--- |
 | portfolio_company_id | uuid | Primary key with user_id |
 | user_id | uuid | |
+| network_id | uuid | |
+| created_at | timestamptz | |
 
 ### portfolio_company_users
 
@@ -294,8 +350,12 @@ Links a portfolio company's login to the company. These users have the role `por
 | :--- | :--- | :--- |
 | portfolio_company_id | uuid | Primary key with user_id |
 | user_id | uuid | |
+| network_id | uuid | |
+| created_at | timestamptz | |
 
 ### reports
+
+Expected rows for each active company's reporting period are created when the portfolio view checks the current period or by a scheduled period opener, with a unique constraint on `(portfolio_company_id, period_label)`.
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
@@ -308,6 +368,8 @@ Links a portfolio company's login to the company. These users have the role `por
 | submitted_at | timestamptz, nullable | Null means not yet submitted; overdue when past due_on |
 | submitted_by | uuid → users, nullable | |
 | kpis | jsonb | `{ field_key: value }`, fields from settings |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### audit_logs
 
