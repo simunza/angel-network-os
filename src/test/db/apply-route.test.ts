@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   sendTransactionalEmail: vi.fn(),
   putPrivateObject: vi.fn(),
   deletePrivateObject: vi.fn(),
+  renderTemplate: vi.fn(),
+  actualRenderTemplate: null as null | ((
+    template: string,
+    variables: Record<string, string | number | null | undefined>
+  ) => string),
   actualDeliverMessage: null as null | ((params: {
     networkId: string;
     messageId: string;
@@ -27,6 +32,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/email/send", () => ({
   sendTransactionalEmail: mocks.sendTransactionalEmail,
 }));
+
+vi.mock("@/lib/email/templates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/email/templates")>();
+  mocks.actualRenderTemplate = actual.renderTemplate;
+  return {
+    renderTemplate: mocks.renderTemplate,
+  };
+});
 
 vi.mock("@/lib/storage/s3", () => ({
   putPrivateObject: mocks.putPrivateObject,
@@ -140,6 +153,9 @@ describe("POST /api/apply email truth", () => {
     });
     mocks.putPrivateObject.mockResolvedValue(undefined);
     mocks.deletePrivateObject.mockResolvedValue(undefined);
+    mocks.renderTemplate.mockImplementation((template, variables) =>
+      mocks.actualRenderTemplate!(template, variables)
+    );
     vi.mocked(deliverMessage).mockImplementation((params) =>
       mocks.actualDeliverMessage!(params)
     );
@@ -275,6 +291,26 @@ describe("POST /api/apply email truth", () => {
     expect(payload.consent.paragraphs).toEqual([
       "New consentrefresh Network wording",
     ]);
+    expect(mocks.putPrivateObject).not.toHaveBeenCalled();
+
+    const dealRows = await db
+      .select()
+      .from(deals)
+      .where(eq(deals.networkId, network.id));
+    expect(dealRows).toHaveLength(0);
+  });
+
+  it("loads and renders the email template before uploading any files", async () => {
+    mocks.renderTemplate.mockImplementation(() => {
+      throw new Error("template lookup failed");
+    });
+    const { network } = await createNetwork("templatedies");
+    const host = "templatedies.localhost:3000";
+
+    await expect(
+      POST(buildRequest(host, buildFormData("templatedies@example.org")))
+    ).rejects.toThrow("template lookup failed");
+
     expect(mocks.putPrivateObject).not.toHaveBeenCalled();
 
     const dealRows = await db

@@ -231,6 +231,35 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  // Load and render the confirmation email before uploading anything, so a
+  // failed template lookup can't leave orphaned files in storage.
+  const [tpl] = await db
+    .select()
+    .from(emailTemplates)
+    .where(
+      and(
+        eq(emailTemplates.networkId, network.id),
+        eq(emailTemplates.key, "application_received"),
+        eq(emailTemplates.locale, settings.identity.defaultLocale)
+      )
+    )
+    .limit(1);
+
+  const vars = {
+    company_name: parsed.data.companyName,
+    founder_name: parsed.data.founderName,
+    network_name: network.name,
+  };
+  const subject = renderTemplate(
+    tpl?.subject ?? "Application received — {{company_name}}",
+    vars
+  );
+  const body = renderTemplate(
+    tpl?.body ??
+      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
+    vars
+  );
+
   const uploadedKeys: string[] = [];
   const deckKey = generateStorageKey(network.slug);
   const financialsKey = financialsPayload
@@ -261,33 +290,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 503 }
     );
   }
-
-  const [tpl] = await db
-    .select()
-    .from(emailTemplates)
-    .where(
-      and(
-        eq(emailTemplates.networkId, network.id),
-        eq(emailTemplates.key, "application_received"),
-        eq(emailTemplates.locale, settings.identity.defaultLocale)
-      )
-    )
-    .limit(1);
-
-  const vars = {
-    company_name: parsed.data.companyName,
-    founder_name: parsed.data.founderName,
-    network_name: network.name,
-  };
-  const subject = renderTemplate(
-    tpl?.subject ?? "Application received — {{company_name}}",
-    vars
-  );
-  const body = renderTemplate(
-    tpl?.body ??
-      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
-    vars
-  );
 
   const now = new Date();
   let createdDealId: string;
