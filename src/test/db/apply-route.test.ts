@@ -288,7 +288,7 @@ describe("POST /api/apply email truth", () => {
 
     expect(oldResponse.status).toBe(409);
     expect(oldPayload.error).toBe(
-      "The consent wording changed while you were filling in the form. Reload the page, read it again, and resubmit."
+      "The consent wording changed while you were filling in the form. Read the new wording above, tick the box again, and resubmit. Your answers are still here."
     );
 
     const missingForm = buildFormData("missingversion@example.org");
