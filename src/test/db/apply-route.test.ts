@@ -171,7 +171,7 @@ describe("POST /api/apply email truth", () => {
 
   it("logs no submitted values when the deal insert fails", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { network } = await createNetwork("dealfail");
+    await createNetwork("dealfail");
     const host = "dealfail.localhost:3000";
     const form = buildFormData("dealfail@example.org");
     // 13 integer digits overflow numeric(14,2) only when the insert runs,
@@ -336,24 +336,40 @@ describe("POST /api/apply email truth", () => {
     expect(dealRows).toHaveLength(0);
   });
 
-  it("loads and renders the email template before uploading any files", async () => {
+  it("saves the application even when the email template fails to load", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.renderTemplate.mockImplementation(() => {
       throw new Error("template lookup failed");
     });
-    const { network } = await createNetwork("templatedies");
-    const host = "templatedies.localhost:3000";
+    const { network } = await createNetwork("templatefails");
+    const host = "templatefails.localhost:3000";
 
-    await expect(
-      POST(buildRequest(host, buildFormData("templatedies@example.org")))
-    ).rejects.toThrow("template lookup failed");
+    const response = await POST(
+      buildRequest(host, buildFormData("templatefails@example.org"))
+    );
+    const payload = await response.json();
 
-    expect(mocks.putPrivateObject).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(payload.ok).toBe(true);
 
     const dealRows = await db
       .select()
       .from(deals)
       .where(eq(deals.networkId, network.id));
-    expect(dealRows).toHaveLength(0);
+    expect(dealRows).toHaveLength(1);
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.networkId, network.id));
+    expect(rows).toHaveLength(1);
+
+    const logged = errorSpy.mock.calls
+      .flat()
+      .map((arg) => JSON.stringify(arg))
+      .join(" ");
+    expect(logged).toContain("Email template lookup failed");
+    expect(logged).not.toContain("templatefails@example.org");
   });
 
   it("still returns 201 with exactly one deal when deliverMessage throws", async () => {
