@@ -176,7 +176,10 @@ export async function listDeals(
     activeFolder = matched ?? inboxFolder ?? "all";
   }
 
-  const q = typeof input.q === "string" ? input.q.trim().slice(0, 100) : "";
+  const q =
+    typeof input.q === "string"
+      ? input.q.replace(/\u0000/g, "").trim().slice(0, 100)
+      : "";
   const sector =
     typeof input.sector === "string" && settings.deals.sectors.includes(input.sector)
       ? input.sector

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { MobileFilterDisclosure } from "@/components/deals/mobile-filter-disclosure";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,6 +107,14 @@ async function DealsInboxContent({
       ? t("deals.showingCountSingular")
       : t("deals.showingCount", { count: pagination.totalItems });
 
+  const secondaryActiveCount = [
+    filters.sector,
+    filters.stage,
+    filters.currency,
+    filters.assignee,
+    filters.sort !== "newest" ? filters.sort : null,
+  ].filter(Boolean).length;
+
   return (
     <AppShell
       session={session}
@@ -200,11 +209,12 @@ async function DealsInboxContent({
           key={`${filters.folder}-${filters.q}-${filters.sector ?? ""}-${filters.stage ?? ""}-${filters.currency ?? ""}-${filters.assignee ?? ""}-${filters.sort}`}
           method="GET"
           action="/deals"
-          className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6"
+          autoComplete="off"
+          className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-2 lg:grid-cols-6"
         >
           <input type="hidden" name="folder" value={filters.folder} />
 
-          <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-2">
+          <div className="flex flex-col gap-1 md:col-span-2 lg:col-span-2">
             <label htmlFor="deals-search" className="text-xs font-medium text-muted-foreground">
               {t("deals.searchLabel")}
             </label>
@@ -218,100 +228,106 @@ async function DealsInboxContent({
             />
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-sector" className="text-xs font-medium text-muted-foreground">
-              {t("deals.sectorLabel")}
-            </label>
-            <select
-              id="deals-sector"
-              name="sector"
-              defaultValue={filters.sector ?? ""}
-              className={selectClassName}
-            >
-              <option value="">{t("deals.anyOption")}</option>
-              {options.sectors.map((sector) => (
-                <option key={sector} value={sector}>
-                  {sector}
-                </option>
-              ))}
-            </select>
-          </div>
+          <MobileFilterDisclosure
+            defaultOpen={secondaryActiveCount > 0}
+            label={t("deals.filtersButton")}
+            activeCount={secondaryActiveCount}
+          >
+            <div className="flex flex-col gap-1">
+              <label htmlFor="deals-sector" className="text-xs font-medium text-muted-foreground">
+                {t("deals.sectorLabel")}
+              </label>
+              <select
+                id="deals-sector"
+                name="sector"
+                defaultValue={filters.sector ?? ""}
+                className={selectClassName}
+              >
+                <option value="">{t("deals.anyOption")}</option>
+                {options.sectors.map((sector) => (
+                  <option key={sector} value={sector}>
+                    {sector}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-stage" className="text-xs font-medium text-muted-foreground">
-              {t("deals.stageLabel")}
-            </label>
-            <select
-              id="deals-stage"
-              name="stage"
-              defaultValue={filters.stage ?? ""}
-              className={selectClassName}
-            >
-              <option value="">{t("deals.anyOption")}</option>
-              {options.stages.map((stage) => (
-                <option key={stage} value={stage}>
-                  {stage}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="deals-stage" className="text-xs font-medium text-muted-foreground">
+                {t("deals.stageLabel")}
+              </label>
+              <select
+                id="deals-stage"
+                name="stage"
+                defaultValue={filters.stage ?? ""}
+                className={selectClassName}
+              >
+                <option value="">{t("deals.anyOption")}</option>
+                {options.stages.map((stage) => (
+                  <option key={stage} value={stage}>
+                    {stage}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-currency" className="text-xs font-medium text-muted-foreground">
-              {t("deals.currencyLabel")}
-            </label>
-            <select
-              id="deals-currency"
-              name="currency"
-              defaultValue={filters.currency ?? ""}
-              className={selectClassName}
-            >
-              <option value="">{t("deals.anyOption")}</option>
-              {options.currencies.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="deals-currency" className="text-xs font-medium text-muted-foreground">
+                {t("deals.currencyLabel")}
+              </label>
+              <select
+                id="deals-currency"
+                name="currency"
+                defaultValue={filters.currency ?? ""}
+                className={selectClassName}
+              >
+                <option value="">{t("deals.anyOption")}</option>
+                {options.currencies.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="deals-assignee" className="text-xs font-medium text-muted-foreground">
-              {t("deals.assigneeLabel")}
-            </label>
-            <select
-              id="deals-assignee"
-              name="assignee"
-              defaultValue={filters.assignee ?? ""}
-              className={selectClassName}
-            >
-              <option value="">{t("deals.anyOption")}</option>
-              <option value="unassigned">{t("deals.unassignedOption")}</option>
-              {options.assignees.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="deals-assignee" className="text-xs font-medium text-muted-foreground">
+                {t("deals.assigneeLabel")}
+              </label>
+              <select
+                id="deals-assignee"
+                name="assignee"
+                defaultValue={filters.assignee ?? ""}
+                className={selectClassName}
+              >
+                <option value="">{t("deals.anyOption")}</option>
+                <option value="unassigned">{t("deals.unassignedOption")}</option>
+                {options.assignees.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-2">
-            <label htmlFor="deals-sort" className="text-xs font-medium text-muted-foreground">
-              {t("deals.sortLabel")}
-            </label>
-            <select
-              id="deals-sort"
-              name="sort"
-              defaultValue={filters.sort}
-              className={selectClassName}
-            >
-              <option value="newest">{t("deals.sortNewest")}</option>
-              <option value="oldest">{t("deals.sortOldest")}</option>
-              <option value="company_asc">{t("deals.sortCompanyAsc")}</option>
-            </select>
-          </div>
+            <div className="flex flex-col gap-1 md:col-span-2 lg:col-span-2">
+              <label htmlFor="deals-sort" className="text-xs font-medium text-muted-foreground">
+                {t("deals.sortLabel")}
+              </label>
+              <select
+                id="deals-sort"
+                name="sort"
+                defaultValue={filters.sort}
+                className={selectClassName}
+              >
+                <option value="newest">{t("deals.sortNewest")}</option>
+                <option value="oldest">{t("deals.sortOldest")}</option>
+                <option value="company_asc">{t("deals.sortCompanyAsc")}</option>
+              </select>
+            </div>
+          </MobileFilterDisclosure>
 
-          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4 lg:justify-end">
+          <div className="flex flex-wrap items-end gap-2 md:col-span-2 lg:col-span-4 lg:justify-end">
             <button
               type="submit"
               className={cn(

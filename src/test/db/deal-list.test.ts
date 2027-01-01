@@ -38,12 +38,52 @@ describe("listDeals isolation, permissions, filters and sorting", () => {
     });
     expect(foreignFolderResult.deals.map((d) => d.companyName)).toEqual(["AlphaCo"]);
 
-    // "all" still includes only network A
+    // "all" still includes only network A, including pagination.totalItems
     const allResult = await listDeals(adminA, { folder: "all" });
     expect(allResult.deals.map((d) => d.companyName).sort()).toEqual([
       "AlphaCo",
       "BetaCo",
     ]);
+    expect(allResult.pagination.totalItems).toBe(2);
+  });
+
+  it("scopes options.assignees to the actor's network and ignores foreign assignee IDs", async () => {
+    const worldA = await createTestWorld("list-assignee-iso-a");
+    const worldB = await createTestWorld("list-assignee-iso-b");
+
+    const { actor: adminA } = await createTestUser(
+      worldA.network.id,
+      "admin-a@example.org",
+      "admin"
+    );
+    const { userId: analystAId } = await createTestUser(
+      worldA.network.id,
+      "analyst-a@example.org",
+      "analyst"
+    );
+    const { userId: analystBId } = await createTestUser(
+      worldB.network.id,
+      "analyst-b@example.org",
+      "analyst"
+    );
+
+    await createTestDeal(worldA.network.id, worldA.inbox.id, "NetworkACo", {
+      assignedTo: analystAId,
+    });
+    await createTestDeal(worldB.network.id, worldB.inbox.id, "NetworkBCo", {
+      assignedTo: analystBId,
+    });
+
+    const result = await listDeals(adminA, {
+      folder: "all",
+      assignee: analystBId,
+    });
+
+    const assigneeIds = result.options.assignees.map((u) => u.id);
+    expect(assigneeIds).toContain(analystAId);
+    expect(assigneeIds).not.toContain(analystBId);
+    expect(result.filters.assignee).toBeNull();
+    expect(result.deals.map((d) => d.companyName)).toEqual(["NetworkACo"]);
   });
 
   it("refuses committee members, ordinary members, portfolio users, and disabled staff", async () => {
@@ -231,6 +271,22 @@ describe("listDeals isolation, permissions, filters and sorting", () => {
 
     const underscoreMatch = await listDeals(admin, { q: "Agri_Tech" });
     expect(underscoreMatch.deals.map((d) => d.companyName)).toEqual(["Agri_Tech"]);
+  });
+
+  it("strips null characters from search text and treats '\\u0000' as no search", async () => {
+    const world = await createTestWorld("list-null-char");
+    const { actor: admin } = await createTestUser(
+      world.network.id,
+      "admin@example.org",
+      "admin"
+    );
+
+    await createTestDeal(world.network.id, world.inbox.id, "NullSafeCo");
+
+    const result = await listDeals(admin, { q: "\u0000" });
+    expect(result.filters.q).toBe("");
+    expect(result.hasActiveFilters).toBe(false);
+    expect(result.deals.map((d) => d.companyName)).toEqual(["NullSafeCo"]);
   });
 
   it("never includes founder email or phone keys in returned rows", async () => {
