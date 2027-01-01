@@ -33,14 +33,18 @@ npm install
 cp .env.example .env
 openssl rand -base64 32   # paste this as AUTH_SECRET
 
-# 3. Start PostgreSQL
+# 3. Start PostgreSQL, Mailpit and RustFS
 docker compose up -d
 
-# 4. Run the app
+# 4. Create the tables and the demo data
+npm run db:migrate
+npm run db:seed
+
+# 5. Run the app
 npm run dev
 ```
 
-The app runs at http://localhost:3000. PostgreSQL listens on `localhost:5432` with the credentials in `.env.example`. The database is created on first start; `docker compose down` stops it without deleting the data.
+The app runs at http://localhost:3000. Development emails appear at http://localhost:8025 (Mailpit). PostgreSQL listens on `localhost:5432` with the credentials in `.env.example`. The database is created on first start; `docker compose down` stops the services without deleting the data. The app and the seed fail while `AUTH_SECRET` is still `replace-me`; set a real value as in step 2.
 
 Useful checks:
 

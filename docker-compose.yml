@@ -1,7 +1,8 @@
-# Local development database.
+# Local development services.
 #
 # Production deployment uses the full stack (app + database) in its own
-# docker-compose.yml on the server. This file only runs Postgres for local work.
+# docker-compose.yml on the server. This file runs Postgres, Mailpit and
+# RustFS for local work.
 #
 # Credentials match the DATABASE_URL in .env.example:
 #   postgres://angel:angel@localhost:5432/angel_network_os
@@ -35,12 +36,13 @@ services:
       - "127.0.0.1:8025:8025"
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.1.0
     container_name: angel-network-os-rustfs
     environment:
       RUSTFS_ADDRESS: 0.0.0.0:9000
       RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
       RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_REGION: auto
       RUSTFS_ACCESS_KEY: angel
       RUSTFS_SECRET_KEY: angelrustfs
     ports:
