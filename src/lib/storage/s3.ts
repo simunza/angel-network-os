@@ -64,7 +64,15 @@ async function ensureLocalBucketExists(): Promise<void> {
   try {
     await client.send(new HeadBucketCommand({ Bucket: cfg.bucket }));
   } catch {
-    await client.send(new CreateBucketCommand({ Bucket: cfg.bucket }));
+    try {
+      await client.send(new CreateBucketCommand({ Bucket: cfg.bucket }));
+    } catch (err) {
+      // The bucket can already exist and be owned by this account even
+      // though the head request failed, so treat that response as success.
+      if (!(err instanceof Error && err.name === "BucketAlreadyOwnedByYou")) {
+        throw err;
+      }
+    }
   }
   verifiedBucket = cfg.bucket;
 }
