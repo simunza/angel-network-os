@@ -17,7 +17,7 @@ Each network runs its own copy of the software, on a server it controls. Your ne
 1. Install Docker on the server.
 2. Clone this repository and copy `.env.example` to `.env`. Fill in each value.
 3. Run `docker compose up -d`.
-4. Allow the document viewer to fetch files from storage. In Cloudflare R2, open the bucket's Settings → CORS Policy and allow `GET` from the platform's own address, with `Range` as an allowed header. Don't allow `*` as the origin: it would let any site read documents through a signed-in browser. See https://developers.cloudflare.com/r2/buckets/cors.
+4. Allow the document viewer to fetch files from storage. In Cloudflare R2, open the bucket's Settings → CORS Policy and allow `GET` from the platform's own address, with `Range` as an allowed header. Don't allow `*` as the origin: it would let a page on any website read a document if it got hold of a signed link. See https://developers.cloudflare.com/r2/buckets/cors.
 5. Open the platform, create the first admin account, and fill in your network's settings: name, logo, currencies, folders, committees, scorecard criteria and email templates. See [docs/settings.md](docs/settings.md).
 6. Import your members and portfolio companies from CSV.
 7. Adapt the consent wording in [docs/consent-template.md](docs/consent-template.md) and add it to your application form.
