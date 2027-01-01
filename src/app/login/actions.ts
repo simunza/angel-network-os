@@ -11,7 +11,7 @@ import {
   magicLinkEmailLimiter,
   magicLinkIpLimiter,
 } from "@/lib/auth/rate-limit";
-import { resolvePublicNetwork } from "@/lib/auth/tenant";
+import { resolveLinkBaseUrl, resolvePublicNetwork } from "@/lib/auth/tenant";
 import {
   MAGIC_LINK_TTL_MS,
   generateOpaqueToken,
@@ -99,7 +99,7 @@ export async function requestMagicLinkAction(
     });
 
     const { APP_URL } = getEnv();
-    const baseUrl = hostHeader ? `http://${hostHeader}` : APP_URL;
+    const baseUrl = resolveLinkBaseUrl(APP_URL, network.slug, hostHeader);
     const verifyUrl = new URL("/api/auth/verify", baseUrl);
     verifyUrl.searchParams.set("token", rawToken);
     if (nextPath !== "/") {
