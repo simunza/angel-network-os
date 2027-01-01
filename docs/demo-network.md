@@ -20,6 +20,14 @@ Folders, in order: Inbox → Screening → Pipeline Committee Vote → Due Dilig
 
 Rejection reasons: Too early, Valuation, Outside mandate, Incomplete information, Other.
 
+Application questions *(planned)*:
+
+| Question | Type | Required |
+| :--- | :--- | :--- |
+| How many paying customers do you have? | Number | Yes |
+| Have you raised money before? | Yes or no | Yes |
+| What will you spend this investment on? | Long text | No |
+
 ## People
 
 All email addresses use the reserved `example.org` domain, so no real mailbox ever receives demo email.
@@ -79,6 +87,8 @@ At least one deal sits in every folder, and the set covers every currency and in
 | AquaFresh Fisheries | Agritech | Mar 2025 | USD 60,000 | Equity | Ruth, Peter, Samuel | Up to date |
 | KopaRide | Logistics | Sep 2025 | ZMW 900,000 | Convertible Note | Joseph, Brian, Esther | Last quarter overdue |
 | TutorBox | Education | Jan 2026 | USD 25,000 | SAFE | Ama, Faith | Up to date. Uploads a new report live in scene 7. |
+
+LearnLite's founder uses `learnlite@example.org` to answer a clarification in scene 4 *(planned)*.
 
 Portfolio company logins: `aquafresh@example.org`, `koparide@example.org`, `tutorbox@example.org`.
 

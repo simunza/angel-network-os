@@ -2,7 +2,7 @@
 
 This is the walk-through the MVP must support from start to finish, using the [Lakeside Angel Network](demo-network.md) seed data. It doubles as the MVP's acceptance test: the MVP is done when every check below passes on a fresh install.
 
-Run time: about 20 minutes. One presenter drives; the audience watches the admin's screen, with phone screens shown where noted.
+Run time: about 22 minutes. One presenter drives; the audience watches the admin's screen, with phone screens shown where noted.
 
 ## Before the demo
 
@@ -16,6 +16,7 @@ The presenter opens the public application form on a phone, without logging in, 
 
 - [ ] The form works on a phone screen and needs no login.
 - [ ] Currency and instrument are picked from the network's settings.
+- [ ] The network's own questions appear after the core fields, and the answers show on the deal page.
 - [ ] The founder gets a confirmation email within a minute.
 - [ ] MaizeLink appears in the admin's Inbox folder.
 
@@ -36,13 +37,16 @@ Chipo selects PayKwacha in the Inbox, moves it to Rejected and picks the reason 
 - [ ] The email text comes from the network's template, with the company and founder names filled in.
 - [ ] The sent email is logged on the deal's timeline.
 
-## Scene 4: The committee votes (4 min)
+## Scene 4: The committee votes (6 min)
 
-Ruth opens the Pipeline Committee room on CargoConnect and LearnLite. She declares no conflict, scores LearnLite on the scorecard and votes Proceed with a comment. Chipo closes the vote and records the outcome.
+Ruth opens the Pipeline Committee room on CargoConnect and LearnLite. She declares no conflict and asks LearnLite's founder a question. Chipo releases it, and the founder signs in from the email and answers. Ruth reads the answer, scores LearnLite on the scorecard and votes Proceed with a comment. Chipo closes the vote and records the outcome.
 
 - [ ] Committee members see deals in their own committees' folders and in folders visible to members, and nothing else.
 - [ ] A member can't vote until they have answered the conflict question.
 - [ ] On CargoConnect, Joseph's declared conflict shows, and he can't vote.
+- [ ] The founder answers without choosing a password, and sees the committee's name. Ruth's name and email address don't appear in the platform, the email, or its reply address.
+- [ ] Ruth sees the answer but not the founder's email address or phone number, in the platform or in her notification email.
+- [ ] On CargoConnect, Joseph can't ask questions or read the answers.
 - [ ] Scorecard criteria come from the committee's settings.
 - [ ] Closing the vote creates a decision record (date, votes, conflicts, outcome) that can be exported for minutes.
 
