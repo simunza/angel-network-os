@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { db, getSql } from "@/db";
@@ -163,6 +163,42 @@ describe("POST /api/apply email truth", () => {
 
   afterAll(async () => {
     await getSql().end();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("logs no submitted values when the deal insert fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { network } = await createNetwork("dealfail");
+    const host = "dealfail.localhost:3000";
+    const form = buildFormData("dealfail@example.org");
+    // 13 integer digits overflow numeric(14,2) only when the insert runs,
+    // which exercises the real "Deal persistence failed" path.
+    form.set("askAmount", "9999999999999");
+
+    const response = await POST(buildRequest(host, form));
+    const payload = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(payload.error).toBe(
+      "Unable to save your application. Please try again."
+    );
+    expect(mocks.deletePrivateObject).toHaveBeenCalled();
+
+    const logged = errorSpy.mock.calls
+      .flat()
+      .map((arg) => JSON.stringify(arg))
+      .join(" ");
+    expect(logged).toContain("Deal persistence failed");
+    expect(logged).not.toContain("dealfail@example.org");
+    expect(logged).not.toContain("Founder Person");
+    expect(logged).not.toContain("MaizeLink");
+    expect(logged).not.toContain(
+      "A short summary of the business and its traction."
+    );
+    expect(logged).not.toContain("9999999999999");
   });
 
   it("records a failed message and reports emailSent false when no provider is configured", async () => {

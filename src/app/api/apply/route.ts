@@ -32,6 +32,24 @@ import {
   validateUploadedFile,
 } from "@/lib/storage/validation";
 
+/**
+ * Logs a route failure without the error object itself. Drizzle errors
+ * include the query parameters, which hold the founder's name, email and
+ * phone, so only the label, the error's name and the database error code
+ * (from err.cause, when present) may be logged.
+ */
+function logRouteFailure(label: string, err: unknown): void {
+  const errorName = err instanceof Error ? err.name : "Error";
+  const cause = (err as { cause?: unknown } | null)?.cause;
+  const causeCode =
+    cause && typeof cause === "object" && "code" in cause
+      ? String((cause as { code: unknown }).code)
+      : undefined;
+  console.error(
+    causeCode ? `${label}: ${errorName} (${causeCode})` : `${label}: ${errorName}`
+  );
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const hostHeader = request.headers.get("host");
   const network = await resolvePublicNetwork(hostHeader);
@@ -284,7 +302,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   } catch (err) {
     await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
-    console.error("Storage upload failed:", err);
+    logRouteFailure("Storage upload failed", err);
     return NextResponse.json(
       { error: "Unable to store uploaded documents right now." },
       { status: 503 }
@@ -381,7 +399,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     createdMessageId = created.messageId;
   } catch (err) {
     await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
-    console.error("Deal persistence failed:", err);
+    logRouteFailure("Deal persistence failed", err);
     return NextResponse.json(
       { error: "Unable to save your application. Please try again." },
       { status: 500 }
