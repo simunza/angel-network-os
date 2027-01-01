@@ -154,7 +154,17 @@ export async function createTestUser(
 export async function createTestDeal(
   networkId: string,
   folderId: string,
-  companyName: string
+  companyName: string,
+  overrides: {
+    country?: string;
+    sector?: string;
+    stage?: string;
+    askAmount?: string;
+    currency?: string;
+    instrument?: string;
+    assignedTo?: string | null;
+    createdAt?: Date;
+  } = {}
 ) {
   const [deal] = await db
     .insert(deals)
@@ -166,14 +176,17 @@ export async function createTestDeal(
       founderEmail: `${companyName
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "")}@example.org`,
-      country: "ZM",
-      sector: "Fintech",
-      stage: "Seed",
-      askAmount: "10000.00",
-      currency: "USD",
-      instrument: "SAFE",
+      founderPhone: "+260977000000",
+      country: overrides.country ?? "ZM",
+      sector: overrides.sector ?? "Fintech",
+      stage: overrides.stage ?? "Seed",
+      askAmount: overrides.askAmount ?? "10000.00",
+      currency: overrides.currency ?? "USD",
+      instrument: overrides.instrument ?? "SAFE",
       summary: "A fictional company for tests.",
+      assignedTo: overrides.assignedTo ?? null,
       source: "form",
+      ...(overrides.createdAt ? { createdAt: overrides.createdAt } : {}),
     })
     .returning();
   return deal;
