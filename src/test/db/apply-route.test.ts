@@ -205,6 +205,54 @@ describe("POST /api/apply email truth", () => {
     expect(rows[0].providerId).toBe("mailpit-message-1");
   });
 
+  it("saves the consent version the founder read on the deal", async () => {
+    const { network } = await createNetwork("consentcurrent");
+    const host = "consentcurrent.localhost:3000";
+
+    const response = await POST(
+      buildRequest(host, buildFormData("consentcurrent@example.org"))
+    );
+    const payload = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(payload.ok).toBe(true);
+
+    const dealRows = await db
+      .select()
+      .from(deals)
+      .where(eq(deals.networkId, network.id));
+    expect(dealRows).toHaveLength(1);
+    expect(dealRows[0].consentVersion).toBe(1);
+  });
+
+  it("rejects an old or missing consent version with 409 before storing or uploading", async () => {
+    const { network } = await createNetwork("consentstale");
+    const host = "consentstale.localhost:3000";
+
+    const oldForm = buildFormData("oldversion@example.org");
+    oldForm.set("consentVersion", "2");
+    const oldResponse = await POST(buildRequest(host, oldForm));
+    const oldPayload = await oldResponse.json();
+
+    expect(oldResponse.status).toBe(409);
+    expect(oldPayload.error).toBe(
+      "The consent wording changed while you were filling in the form. Reload the page, read it again, and resubmit."
+    );
+
+    const missingForm = buildFormData("missingversion@example.org");
+    missingForm.delete("consentVersion");
+    const missingResponse = await POST(buildRequest(host, missingForm));
+
+    expect(missingResponse.status).toBe(409);
+
+    const dealRows = await db
+      .select()
+      .from(deals)
+      .where(eq(deals.networkId, network.id));
+    expect(dealRows).toHaveLength(0);
+    expect(mocks.putPrivateObject).not.toHaveBeenCalled();
+  });
+
   it("still returns 201 with exactly one deal when deliverMessage throws", async () => {
     vi.mocked(deliverMessage).mockRejectedValueOnce(
       new Error("database exploded")

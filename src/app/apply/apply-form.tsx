@@ -14,6 +14,7 @@ export interface ApplyFormProps {
   maxDeckSizeMb: number;
   financialStatementsRequired: boolean;
   consentParagraphs: string[];
+  consentVersion: number;
 }
 
 export function ApplyForm(props: ApplyFormProps) {
@@ -108,6 +109,10 @@ export function ApplyForm(props: ApplyFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* The version of the consent text this page showed. The server
+          refuses a submission whose version no longer matches. */}
+      <input type="hidden" name="consentVersion" value={props.consentVersion} />
+
       {/* Honeypot hidden from assistive tech and keyboard order */}
       <div className="visually-hidden" aria-hidden="true">
         <label htmlFor="website-field">Website</label>

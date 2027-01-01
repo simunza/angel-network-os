@@ -73,7 +73,7 @@ async function ApplyContent() {
       committee_names: committeeNames,
       retention_months: settings.consent.retentionMonths,
       storage_provider: env.STORAGE_PROVIDER_LABEL,
-      storage_region: env.STORAGE_REGION,
+      storage_region: env.STORAGE_LOCATION_LABEL,
       privacy_contact_email: env.EMAIL_REPLY_TO,
     }
   );
@@ -105,6 +105,7 @@ async function ApplyContent() {
         maxDeckSizeMb={settings.deals.maxDeckSizeMb}
         financialStatementsRequired={settings.deals.financialStatementsRequired}
         consentParagraphs={consentParagraphs}
+        consentVersion={settingsRow?.consentVersion ?? 1}
       />
     </main>
   );

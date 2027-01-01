@@ -18,6 +18,9 @@ const envSchema = z.object({
     .optional()
     .transform((v) => v === "true"),
   STORAGE_PROVIDER_LABEL: z.string().default("Cloudflare R2"),
+  STORAGE_LOCATION_LABEL: z
+    .string()
+    .default("a location chosen by the storage provider"),
   STORAGE_SIGNED_URL_TTL: z.coerce.number().int().positive().default(300),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Angel Network OS <deals@example.org>"),

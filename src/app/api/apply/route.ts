@@ -15,6 +15,7 @@ import { resolvePublicNetwork } from "@/lib/auth/tenant";
 import { buildIntakeSchema } from "@/lib/deals/intake";
 import { deliverMessage } from "@/lib/email/deliver";
 import { renderTemplate } from "@/lib/email/templates";
+import { t } from "@/lib/i18n";
 import { parseNetworkSettings } from "@/lib/settings/schema";
 import {
   deletePrivateObject,
@@ -63,6 +64,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const honeypot = String(formData.get("website") ?? "").trim();
   if (honeypot.length > 0) {
     return NextResponse.json({ ok: true }, { status: 201 });
+  }
+
+  // The form carries the consent version it displayed. If the wording
+  // changed while the founder was filling it in, refuse before storing
+  // anything, so the recorded version is always the one the founder read.
+  const rawConsentVersion = String(formData.get("consentVersion") ?? "").trim();
+  const submittedConsentVersion = /^\d+$/.test(rawConsentVersion)
+    ? Number.parseInt(rawConsentVersion, 10)
+    : Number.NaN;
+  const currentConsentVersion = settingsRow?.consentVersion ?? 1;
+  if (
+    Number.isNaN(submittedConsentVersion) ||
+    submittedConsentVersion !== currentConsentVersion
+  ) {
+    return NextResponse.json(
+      { error: t("apply.consentChanged") },
+      { status: 409 }
+    );
   }
 
   const ip =
@@ -259,7 +278,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           currency: parsed.data.currency,
           instrument: parsed.data.instrument,
           summary: parsed.data.summary,
-          consentVersion: settingsRow?.consentVersion ?? 1,
+          consentVersion: submittedConsentVersion,
           consentedAt: now,
           source: "form",
           folderChangedAt: now,
@@ -300,7 +319,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sector: parsed.data.sector,
           stage: parsed.data.stage,
           currency: parsed.data.currency,
-          consentVersion: settingsRow?.consentVersion ?? 1,
+          consentVersion: submittedConsentVersion,
         },
         ipAddress: ip === "local" ? null : ip,
       });

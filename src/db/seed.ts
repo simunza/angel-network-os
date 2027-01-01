@@ -25,6 +25,7 @@ import {
   type ScorecardCriterion,
 } from "./schema";
 import { parseNetworkSettings } from "../lib/settings/schema";
+import { DEMO_CONSENT_TEXT } from "./demo-consent";
 
 const DEFAULT_SCORECARD: ScorecardCriterion[] = [
   { key: "team", label: "Team", description: "Founder experience and execution fit" },
@@ -33,14 +34,6 @@ const DEFAULT_SCORECARD: ScorecardCriterion[] = [
   { key: "traction", label: "Traction", description: "Early revenue, users, or pilots" },
   { key: "fit", label: "Fit with the network", description: "Alignment with angel expertise" },
 ];
-
-const CONSENT_TEXT = [
-  "**{{network_name}}** collects the information in this form, and the files you upload, to decide whether to invite you to pitch to our members.",
-  "",
-  "**Who sees it.** Our coordinator and investment analyst see everything. If your application moves forward, members of our {{committee_names}} see your company details and documents. Your email address and phone number are shared only with our staff. When a deal is shared with our angel members, they see a summary and your pitch deck.",
-  "",
-  "**How long we keep it.** If your application is not taken forward, we delete it {{retention_months}} months after the decision.",
-].join("\n");
 
 async function main(): Promise<void> {
   console.info("Seeding Lakeside Angel Network (demo)...");
@@ -77,19 +70,34 @@ async function main(): Promise<void> {
       },
     });
 
+    const [existingSettings] = await tx
+      .select()
+      .from(networkSettings)
+      .where(eq(networkSettings.networkId, network.id))
+      .limit(1);
+
+    // The seed may ship new consent wording. Bump the version only when the
+    // text actually changes, so a second run doesn't invalidate what the
+    // seeded deals agreed to.
+    const consentChanged = existingSettings?.consentText !== DEMO_CONSENT_TEXT;
+    const consentVersion = consentChanged
+      ? (existingSettings?.consentVersion ?? 0) + 1
+      : (existingSettings?.consentVersion ?? 1);
+
     await tx
       .insert(networkSettings)
       .values({
         networkId: network.id,
         settings: settingsPayload,
-        consentText: CONSENT_TEXT,
-        consentVersion: 1,
+        consentText: DEMO_CONSENT_TEXT,
+        consentVersion,
       })
       .onConflictDoUpdate({
         target: networkSettings.networkId,
         set: {
           settings: settingsPayload,
-          consentText: CONSENT_TEXT,
+          consentText: DEMO_CONSENT_TEXT,
+          consentVersion,
           updatedAt: new Date(),
         },
       });

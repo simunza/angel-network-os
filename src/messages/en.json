@@ -55,7 +55,8 @@
     "submittingButton": "Submitting...",
     "successTitle": "Application received",
     "successBody": "Thank you for applying to {networkName}. A confirmation email has been sent to {email}.",
-    "successBodyNoEmail": "Thank you for applying to {networkName}. We have your application, but we couldn't send a confirmation email to {email}. You don't need to apply again."
+    "successBodyNoEmail": "Thank you for applying to {networkName}. We have your application, but we couldn't send a confirmation email to {email}. You don't need to apply again.",
+    "consentChanged": "The consent wording changed while you were filling in the form. Reload the page, read it again, and resubmit."
   },
   "import": {
     "title": "Import Members & Portfolio Companies",
