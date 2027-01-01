@@ -60,7 +60,12 @@ export async function sendTransactionalEmail(
 
   if (env.MAIL_SMTP_URL) {
     try {
-      const transporter = nodemailer.createTransport(env.MAIL_SMTP_URL);
+      const transporter = nodemailer.createTransport({
+        url: env.MAIL_SMTP_URL,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 10_000,
+      });
       const info = await transporter.sendMail({
         from: env.EMAIL_FROM,
         to: params.toEmail,

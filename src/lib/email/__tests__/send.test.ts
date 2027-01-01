@@ -78,6 +78,32 @@ describe("sendTransactionalEmail", () => {
     expect(mocks.resendSend).not.toHaveBeenCalled();
   });
 
+  it("gives SMTP 10-second connection, greeting and socket timeouts", async () => {
+    process.env.MAIL_SMTP_URL = "smtp://127.0.0.1:1025";
+    vi.stubEnv("NODE_ENV", "development");
+    resetEnvCache();
+    mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
+    mocks.sendMail.mockResolvedValueOnce({ messageId: "mailpit-1" });
+
+    const result = await sendTransactionalEmail({
+      toEmail: RECIPIENT,
+      subject: "Hi",
+      text: "Body",
+    });
+
+    expect(result).toEqual({
+      delivered: true,
+      provider: "smtp",
+      messageId: "mailpit-1",
+    });
+    expect(mocks.createTransport).toHaveBeenCalledWith({
+      url: "smtp://127.0.0.1:1025",
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 10_000,
+    });
+  });
+
   it("reports provider_error when Resend returns an error and when it throws", async () => {
     process.env.RESEND_API_KEY = "re_test_123";
     resetEnvCache();

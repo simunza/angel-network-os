@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import {
+  committees,
   deals,
   documents,
   emailTemplates,
@@ -12,9 +13,14 @@ import {
 import { writeAuditLog } from "@/lib/audit";
 import { intakeEmailLimiter, intakeIpLimiter } from "@/lib/auth/rate-limit";
 import { resolvePublicNetwork } from "@/lib/auth/tenant";
+import {
+  CONSENT_FALLBACK_TEXT,
+  renderConsentParagraphs,
+} from "@/lib/consent/render";
 import { buildIntakeSchema } from "@/lib/deals/intake";
 import { deliverMessage } from "@/lib/email/deliver";
 import { renderTemplate } from "@/lib/email/templates";
+import { getEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import { parseNetworkSettings } from "@/lib/settings/schema";
 import {
@@ -78,8 +84,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     Number.isNaN(submittedConsentVersion) ||
     submittedConsentVersion !== currentConsentVersion
   ) {
+    // Send the wording the founder must now agree to, so the form can show
+    // it and ask for a fresh tick without losing what was already typed.
+    const committeeRows = await db
+      .select({ name: committees.name })
+      .from(committees)
+      .where(eq(committees.networkId, network.id))
+      .orderBy(asc(committees.position));
+    const committeeNames =
+      committeeRows.length > 0
+        ? committeeRows.map((row) => row.name).join(", ")
+        : "review committees";
+    const env = getEnv();
+    const paragraphs = renderConsentParagraphs({
+      consentText: settingsRow?.consentText ?? CONSENT_FALLBACK_TEXT,
+      networkName: network.name,
+      committeeNames,
+      storageProvider: env.STORAGE_PROVIDER_LABEL,
+      storageLocation: env.STORAGE_LOCATION_LABEL,
+      retentionMonths: settings.consent.retentionMonths,
+      privacyContactEmail: env.EMAIL_REPLY_TO,
+    });
+
     return NextResponse.json(
-      { error: t("apply.consentChanged") },
+      {
+        error: t("apply.consentChanged"),
+        consent: { version: currentConsentVersion, paragraphs },
+      },
       { status: 409 }
     );
   }
@@ -200,6 +231,35 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  // Load and render the confirmation email before uploading anything, so a
+  // failed template lookup can't leave orphaned files in storage.
+  const [tpl] = await db
+    .select()
+    .from(emailTemplates)
+    .where(
+      and(
+        eq(emailTemplates.networkId, network.id),
+        eq(emailTemplates.key, "application_received"),
+        eq(emailTemplates.locale, settings.identity.defaultLocale)
+      )
+    )
+    .limit(1);
+
+  const vars = {
+    company_name: parsed.data.companyName,
+    founder_name: parsed.data.founderName,
+    network_name: network.name,
+  };
+  const subject = renderTemplate(
+    tpl?.subject ?? "Application received — {{company_name}}",
+    vars
+  );
+  const body = renderTemplate(
+    tpl?.body ??
+      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
+    vars
+  );
+
   const uploadedKeys: string[] = [];
   const deckKey = generateStorageKey(network.slug);
   const financialsKey = financialsPayload
@@ -230,33 +290,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 503 }
     );
   }
-
-  const [tpl] = await db
-    .select()
-    .from(emailTemplates)
-    .where(
-      and(
-        eq(emailTemplates.networkId, network.id),
-        eq(emailTemplates.key, "application_received"),
-        eq(emailTemplates.locale, settings.identity.defaultLocale)
-      )
-    )
-    .limit(1);
-
-  const vars = {
-    company_name: parsed.data.companyName,
-    founder_name: parsed.data.founderName,
-    network_name: network.name,
-  };
-  const subject = renderTemplate(
-    tpl?.subject ?? "Application received — {{company_name}}",
-    vars
-  );
-  const body = renderTemplate(
-    tpl?.body ??
-      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
-    vars
-  );
 
   const now = new Date();
   let createdDealId: string;
