@@ -4,7 +4,9 @@ import { committeeReviews } from "@/db/schema";
 import { loadDealAccess } from "@/lib/deals/access";
 import { can } from "@/lib/permissions";
 import {
+  createTestCommittee,
   createTestDeal,
+  createTestFolder,
   createTestUser,
   createTestWorld,
 } from "./helpers";
@@ -160,5 +162,67 @@ describe("loadDealAccess", () => {
 
     expect(access).not.toBeNull();
     expect(can(disabled.actor, "deal.view", access!.resource)).toBe(false);
+  });
+
+  it("refuses a committee member a deal their committee neither holds nor reviewed", async () => {
+    const world = await createTestWorld("accessunreviewed");
+    const member = await createTestUser(
+      world.network.id,
+      "member@example.org",
+      "member",
+      { committeeIds: [world.pipeline.id] }
+    );
+
+    // A second committee with its own folder.
+    const secondCommittee = await createTestCommittee(
+      world.network.id,
+      "Second Committee"
+    );
+    const secondFolder = await createTestFolder(
+      world.network.id,
+      "Second Committee Vote",
+      "committee",
+      { position: 4, committeeId: secondCommittee.id }
+    );
+
+    // The pipeline reviewed one deal that has since moved to Screening, so a
+    // pipeline review row exists in this network for another deal.
+    const reviewedDeal = await createTestDeal(
+      world.network.id,
+      world.workingFolder.id,
+      "ReviewedElsewhere"
+    );
+    await db.insert(committeeReviews).values({
+      networkId: world.network.id,
+      dealId: reviewedDeal.id,
+      committeeId: world.pipeline.id,
+      status: "closed",
+    });
+
+    // None of these three deals has any review row of its own.
+    const unreviewedDeals = [
+      await createTestDeal(
+        world.network.id,
+        world.inbox.id,
+        "UnreviewedInbox"
+      ),
+      await createTestDeal(
+        world.network.id,
+        world.workingFolder.id,
+        "UnreviewedScreening"
+      ),
+      await createTestDeal(
+        world.network.id,
+        secondFolder.id,
+        "SecondCommitteeDeal"
+      ),
+    ];
+
+    for (const deal of unreviewedDeals) {
+      const access = await loadDealAccess(world.network.id, deal.id);
+      expect(access).not.toBeNull();
+      expect(access!.resource.reviewedCommitteeIds).toEqual([]);
+      expect(can(member.actor, "deal.view", access!.resource)).toBe(false);
+    }
   });
 });
