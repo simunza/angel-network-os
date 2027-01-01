@@ -8,9 +8,9 @@ Each network hosts its own instance. The target running cost is under $15 a mont
 
 ## What it does
 
-- **Application intake:** a public form for founders, with confirmation emails.
+- **Application intake:** a public form for founders with your network's own questions, and confirmation emails.
 - **Screening pipeline:** configurable folders, structured rejection reasons and applicant status emails.
-- **Committee room:** conflict-of-interest declarations, scorecards, votes and decision records for minutes.
+- **Committee room:** questions to founders without sharing members' email addresses, conflict-of-interest declarations, scorecards, votes and decision records for minutes.
 - **Member deal flow:** angel profiles with an investment thesis, deal matching and soft-circle commitments.
 - **Portfolio reporting:** portfolio companies upload periodic reports and KPIs.
 - **Built for the network, not for one VC firm:** several committees, several currencies and instruments such as debt and revenue share.
@@ -19,7 +19,7 @@ See [docs/mvp-scope.md](docs/mvp-scope.md) for what the first release includes.
 
 ## Stack
 
-Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL with Drizzle ORM, magic-link login, S3-compatible storage (Cloudflare R2 by default), Resend for email, and Docker Compose for deployment.
+Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL with Drizzle ORM, shadcn/ui *(planned)*, magic-link login (moving to Better Auth), S3-compatible storage (Cloudflare R2 by default), Resend for email, and Docker Compose for deployment.
 
 ## Local development
 
