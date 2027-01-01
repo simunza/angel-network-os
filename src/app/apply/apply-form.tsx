@@ -22,6 +22,10 @@ export function ApplyForm(props: ApplyFormProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [emailSent, setEmailSent] = useState(true);
+  const [consentParagraphs, setConsentParagraphs] = useState(
+    props.consentParagraphs
+  );
+  const [consentVersion, setConsentVersion] = useState(props.consentVersion);
 
   const ids = {
     companyName: useId(),
@@ -63,9 +67,18 @@ export function ApplyForm(props: ApplyFormProps) {
         email?: string;
         emailSent?: boolean;
         error?: string;
+        consent?: { version: number; paragraphs: string[] };
       };
 
       if (!response.ok || !data.ok) {
+        if (response.status === 409 && data.consent) {
+          // The consent wording changed while the founder was typing. Show
+          // the new wording and the new version; remounting the checkbox
+          // (keyed by version) requires a fresh tick. The other fields keep
+          // their values because they stay mounted.
+          setConsentParagraphs(data.consent.paragraphs);
+          setConsentVersion(data.consent.version);
+        }
         setErrorMessage(data.error ?? "Submission failed. Please review the form.");
         return;
       }
@@ -111,7 +124,7 @@ export function ApplyForm(props: ApplyFormProps) {
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* The version of the consent text this page showed. The server
           refuses a submission whose version no longer matches. */}
-      <input type="hidden" name="consentVersion" value={props.consentVersion} />
+      <input type="hidden" name="consentVersion" value={consentVersion} />
 
       {/* Honeypot hidden from assistive tech and keyboard order */}
       <div className="visually-hidden" aria-hidden="true">
@@ -409,13 +422,14 @@ export function ApplyForm(props: ApplyFormProps) {
         </legend>
 
         <div className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
-          {props.consentParagraphs.map((para, idx) => (
+          {consentParagraphs.map((para, idx) => (
             <p key={idx}>{para}</p>
           ))}
         </div>
 
         <div className="flex items-start gap-3 pt-2">
           <input
+            key={consentVersion}
             id={ids.consent}
             name="consentAccepted"
             type="checkbox"

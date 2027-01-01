@@ -4,15 +4,14 @@ import { headers } from "next/headers";
 import { db } from "@/db";
 import { committees, networkSettings } from "@/db/schema";
 import { resolvePublicNetwork } from "@/lib/auth/tenant";
-import { renderTemplate } from "@/lib/email/templates";
+import {
+  CONSENT_FALLBACK_TEXT,
+  renderConsentParagraphs,
+} from "@/lib/consent/render";
 import { getEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import { parseNetworkSettings } from "@/lib/settings/schema";
 import { ApplyForm } from "./apply-form";
-
-function stripMarkdownBold(text: string): string {
-  return text.replace(/\*\*(.*?)\*\*/g, "$1");
-}
 
 async function ApplyContent() {
   const requestHeaders = await headers();
@@ -65,23 +64,15 @@ async function ApplyContent() {
       ? committeeRows.map((c) => c.name).join(", ")
       : "review committees";
 
-  const renderedConsent = renderTemplate(
-    settingsRow?.consentText ??
-      "{{network_name}} collects this application solely to evaluate your funding request.",
-    {
-      network_name: network.name,
-      committee_names: committeeNames,
-      retention_months: settings.consent.retentionMonths,
-      storage_provider: env.STORAGE_PROVIDER_LABEL,
-      storage_region: env.STORAGE_LOCATION_LABEL,
-      privacy_contact_email: env.EMAIL_REPLY_TO,
-    }
-  );
-
-  const consentParagraphs = renderedConsent
-    .split(/\n{2,}/)
-    .map((p) => stripMarkdownBold(p.trim()))
-    .filter(Boolean);
+  const consentParagraphs = renderConsentParagraphs({
+    consentText: settingsRow?.consentText ?? CONSENT_FALLBACK_TEXT,
+    networkName: network.name,
+    committeeNames,
+    storageProvider: env.STORAGE_PROVIDER_LABEL,
+    storageLocation: env.STORAGE_LOCATION_LABEL,
+    retentionMonths: settings.consent.retentionMonths,
+    privacyContactEmail: env.EMAIL_REPLY_TO,
+  });
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-6 py-12">

@@ -253,6 +253,37 @@ describe("POST /api/apply email truth", () => {
     expect(mocks.putPrivateObject).not.toHaveBeenCalled();
   });
 
+  it("returns the new consent wording and version when the wording changed", async () => {
+    const { network } = await createNetwork("consentrefresh");
+    await db
+      .update(networkSettings)
+      .set({
+        consentText: "New **{{network_name}}** wording",
+        consentVersion: 2,
+      })
+      .where(eq(networkSettings.networkId, network.id));
+
+    const staleForm = buildFormData("consentrefresh@example.org");
+    staleForm.set("consentVersion", "1");
+    const response = await POST(
+      buildRequest("consentrefresh.localhost:3000", staleForm)
+    );
+    const payload = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(payload.consent.version).toBe(2);
+    expect(payload.consent.paragraphs).toEqual([
+      "New consentrefresh Network wording",
+    ]);
+    expect(mocks.putPrivateObject).not.toHaveBeenCalled();
+
+    const dealRows = await db
+      .select()
+      .from(deals)
+      .where(eq(deals.networkId, network.id));
+    expect(dealRows).toHaveLength(0);
+  });
+
   it("still returns 201 with exactly one deal when deliverMessage throws", async () => {
     vi.mocked(deliverMessage).mockRejectedValueOnce(
       new Error("database exploded")
