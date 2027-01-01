@@ -56,7 +56,7 @@
     "successTitle": "Application received",
     "successBody": "Thank you for applying to {networkName}. A confirmation email has been sent to {email}.",
     "successBodyNoEmail": "Thank you for applying to {networkName}. We have your application, but we couldn't send a confirmation email to {email}. You don't need to apply again.",
-    "consentChanged": "The consent wording changed while you were filling in the form. Reload the page, read it again, and resubmit."
+    "consentChanged": "The consent wording changed while you were filling in the form. Read the new wording above, tick the box again, and resubmit. Your answers are still here."
   },
   "import": {
     "title": "Import Members & Portfolio Companies",

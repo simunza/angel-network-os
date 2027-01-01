@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { db, getSql } from "@/db";
@@ -165,6 +165,42 @@ describe("POST /api/apply email truth", () => {
     await getSql().end();
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("logs no submitted values when the deal insert fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await createNetwork("dealfail");
+    const host = "dealfail.localhost:3000";
+    const form = buildFormData("dealfail@example.org");
+    // 13 integer digits overflow numeric(14,2) only when the insert runs,
+    // which exercises the real "Deal persistence failed" path.
+    form.set("askAmount", "9999999999999");
+
+    const response = await POST(buildRequest(host, form));
+    const payload = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(payload.error).toBe(
+      "Unable to save your application. Please try again."
+    );
+    expect(mocks.deletePrivateObject).toHaveBeenCalled();
+
+    const logged = errorSpy.mock.calls
+      .flat()
+      .map((arg) => JSON.stringify(arg))
+      .join(" ");
+    expect(logged).toContain("Deal persistence failed");
+    expect(logged).not.toContain("dealfail@example.org");
+    expect(logged).not.toContain("Founder Person");
+    expect(logged).not.toContain("MaizeLink");
+    expect(logged).not.toContain(
+      "A short summary of the business and its traction."
+    );
+    expect(logged).not.toContain("9999999999999");
+  });
+
   it("records a failed message and reports emailSent false when no provider is configured", async () => {
     const { network } = await createNetwork("noprovider");
     const host = "noprovider.localhost:3000";
@@ -252,7 +288,7 @@ describe("POST /api/apply email truth", () => {
 
     expect(oldResponse.status).toBe(409);
     expect(oldPayload.error).toBe(
-      "The consent wording changed while you were filling in the form. Reload the page, read it again, and resubmit."
+      "The consent wording changed while you were filling in the form. Read the new wording above, tick the box again, and resubmit. Your answers are still here."
     );
 
     const missingForm = buildFormData("missingversion@example.org");
@@ -300,24 +336,40 @@ describe("POST /api/apply email truth", () => {
     expect(dealRows).toHaveLength(0);
   });
 
-  it("loads and renders the email template before uploading any files", async () => {
+  it("saves the application even when the email template fails to load", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.renderTemplate.mockImplementation(() => {
       throw new Error("template lookup failed");
     });
-    const { network } = await createNetwork("templatedies");
-    const host = "templatedies.localhost:3000";
+    const { network } = await createNetwork("templatefails");
+    const host = "templatefails.localhost:3000";
 
-    await expect(
-      POST(buildRequest(host, buildFormData("templatedies@example.org")))
-    ).rejects.toThrow("template lookup failed");
+    const response = await POST(
+      buildRequest(host, buildFormData("templatefails@example.org"))
+    );
+    const payload = await response.json();
 
-    expect(mocks.putPrivateObject).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(payload.ok).toBe(true);
 
     const dealRows = await db
       .select()
       .from(deals)
       .where(eq(deals.networkId, network.id));
-    expect(dealRows).toHaveLength(0);
+    expect(dealRows).toHaveLength(1);
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.networkId, network.id));
+    expect(rows).toHaveLength(1);
+
+    const logged = errorSpy.mock.calls
+      .flat()
+      .map((arg) => JSON.stringify(arg))
+      .join(" ");
+    expect(logged).toContain("Email template lookup failed");
+    expect(logged).not.toContain("templatefails@example.org");
   });
 
   it("still returns 201 with exactly one deal when deliverMessage throws", async () => {

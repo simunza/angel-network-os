@@ -32,6 +32,24 @@ import {
   validateUploadedFile,
 } from "@/lib/storage/validation";
 
+/**
+ * Logs a route failure without the error object itself. Drizzle errors
+ * include the query parameters, which hold the founder's name, email and
+ * phone, so only the label, the error's name and the database error code
+ * (from err.cause, when present) may be logged.
+ */
+function logRouteFailure(label: string, err: unknown): void {
+  const errorName = err instanceof Error ? err.name : "Error";
+  const cause = (err as { cause?: unknown } | null)?.cause;
+  const causeCode =
+    cause && typeof cause === "object" && "code" in cause
+      ? String((cause as { code: unknown }).code)
+      : undefined;
+  console.error(
+    causeCode ? `${label}: ${errorName} (${causeCode})` : `${label}: ${errorName}`
+  );
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const hostHeader = request.headers.get("host");
   const network = await resolvePublicNetwork(hostHeader);
@@ -232,33 +250,44 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   // Load and render the confirmation email before uploading anything, so a
-  // failed template lookup can't leave orphaned files in storage.
-  const [tpl] = await db
-    .select()
-    .from(emailTemplates)
-    .where(
-      and(
-        eq(emailTemplates.networkId, network.id),
-        eq(emailTemplates.key, "application_received"),
-        eq(emailTemplates.locale, settings.identity.defaultLocale)
-      )
-    )
-    .limit(1);
-
+  // failed template lookup can't leave orphaned files in storage. A broken
+  // template must not stop the application: fall back to the built-in
+  // default subject and body.
   const vars = {
     company_name: parsed.data.companyName,
     founder_name: parsed.data.founderName,
     network_name: network.name,
   };
-  const subject = renderTemplate(
-    tpl?.subject ?? "Application received — {{company_name}}",
-    vars
-  );
-  const body = renderTemplate(
-    tpl?.body ??
-      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
-    vars
-  );
+  const defaultSubject = "Application received — {{company_name}}";
+  const defaultBody =
+    "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.";
+  let subject = defaultSubject;
+  let body = defaultBody;
+
+  try {
+    const [tpl] = await db
+      .select()
+      .from(emailTemplates)
+      .where(
+        and(
+          eq(emailTemplates.networkId, network.id),
+          eq(emailTemplates.key, "application_received"),
+          eq(emailTemplates.locale, settings.identity.defaultLocale)
+        )
+      )
+      .limit(1);
+    subject = renderTemplate(tpl?.subject ?? defaultSubject, vars);
+    body = renderTemplate(tpl?.body ?? defaultBody, vars);
+  } catch (err) {
+    logRouteFailure("Email template lookup failed", err);
+    try {
+      subject = renderTemplate(defaultSubject, vars);
+      body = renderTemplate(defaultBody, vars);
+    } catch {
+      // Rendering itself is broken; keep the built-in default text so the
+      // application can still be saved.
+    }
+  }
 
   const uploadedKeys: string[] = [];
   const deckKey = generateStorageKey(network.slug);
@@ -284,7 +313,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   } catch (err) {
     await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
-    console.error("Storage upload failed:", err);
+    logRouteFailure("Storage upload failed", err);
     return NextResponse.json(
       { error: "Unable to store uploaded documents right now." },
       { status: 503 }
@@ -381,7 +410,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     createdMessageId = created.messageId;
   } catch (err) {
     await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
-    console.error("Deal persistence failed:", err);
+    logRouteFailure("Deal persistence failed", err);
     return NextResponse.json(
       { error: "Unable to save your application. Please try again." },
       { status: 500 }
