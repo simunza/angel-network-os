@@ -50,8 +50,9 @@ services:
       RUSTFS_SECRET_KEY: angelrustfs
     ports:
       # Bound to localhost only for local S3-compatible document storage.
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      # Set RUSTFS_PORT in .env if another local service (such as php-fpm) uses 9000.
+      - "127.0.0.1:${RUSTFS_PORT:-9000}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
     volumes:
       - rustfs_data:/data
 
