@@ -7,7 +7,7 @@ import {
   sanitizeNextPath,
 } from "@/lib/auth/tokens";
 import { createRateLimiter } from "@/lib/auth/rate-limit";
-import { extractCandidateSlug } from "@/lib/auth/tenant";
+import { extractCandidateSlug, resolveLinkBaseUrl } from "@/lib/auth/tenant";
 
 describe("auth tokens and helpers", () => {
   it("generates unique opaque tokens and deterministic SHA-256 hashes", () => {
@@ -33,6 +33,19 @@ describe("auth tokens and helpers", () => {
     expect(sanitizeNextPath("javascript:alert(1)")).toBe("/");
     expect(sanitizeNextPath(null)).toBe("/");
   });
+
+  it.each([
+    "/\\evil.example",
+    "/\\/evil.example",
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/.//evil.example",
+    "/a/..//evil.example",
+    "/%2e//evil.example",
+  ])("keeps %j on the platform", (next) => {
+    const target = new URL(sanitizeNextPath(next), "https://deals.example.org");
+    expect(target.origin).toBe("https://deals.example.org");
+  });
 });
 
 describe("sliding-window rate limiter", () => {
@@ -51,6 +64,35 @@ describe("sliding-window rate limiter", () => {
 
     now += 61_000;
     expect(limiter.check("ip:1.2.3.4").allowed).toBe(true);
+  });
+});
+
+describe("email link base URL", () => {
+  const appUrl = "https://deals.example.org";
+
+  it("uses APP_URL, including its protocol", () => {
+    expect(resolveLinkBaseUrl(appUrl, "lakeside", "deals.example.org")).toBe(appUrl);
+    expect(resolveLinkBaseUrl(appUrl, "lakeside", null)).toBe(appUrl);
+  });
+
+  it("keeps the network's own subdomain of APP_URL", () => {
+    expect(
+      resolveLinkBaseUrl(appUrl, "lakeside", "Lakeside.deals.example.org")
+    ).toBe("https://lakeside.deals.example.org");
+    expect(
+      resolveLinkBaseUrl("http://localhost:3000", "demo", "demo.localhost:3000")
+    ).toBe("http://demo.localhost:3000");
+  });
+
+  it.each([
+    "evil.example",
+    "lakeside.evil.example",
+    "other.deals.example.org",
+    "lakeside.deals.example.org.evil.example",
+    "lakeside.deals.example.org:8443",
+    "evil.example/lakeside.deals.example.org",
+  ])("ignores the unrecognized host %s", (host) => {
+    expect(resolveLinkBaseUrl(appUrl, "lakeside", host)).toBe(appUrl);
   });
 });
 

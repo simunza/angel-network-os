@@ -25,6 +25,23 @@ export function extractCandidateSlug(hostHeader: string | null | undefined): str
 }
 
 /**
+ * Base URL for links sent by email. It is always built from APP_URL, and the
+ * request host only chooses between APP_URL and the network's own subdomain of it.
+ */
+export function resolveLinkBaseUrl(
+  appUrl: string,
+  networkSlug: string,
+  hostHeader: string | null | undefined
+): string {
+  const base = new URL(appUrl);
+  const networkHost = `${networkSlug}.${base.host}`.toLowerCase();
+  if (hostHeader?.trim().toLowerCase() === networkHost) {
+    return `${base.protocol}//${networkHost}`;
+  }
+  return base.origin;
+}
+
+/**
  * Resolves network_id for unauthenticated endpoints (/login, /apply).
  * Matches subdomain slug when present, otherwise falls back to the single
  * configured network (standard for single-network self-hosted deployments).
