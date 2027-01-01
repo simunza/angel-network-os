@@ -72,7 +72,7 @@ Committee members don't see the founder's email address or phone number. Only th
 | Answer a clarification | | | | | Own deal |
 | Correct a founder's email address | ✓ | ✓ | | | |
 
-Founders see their company name, the date they applied, the questions sent to them, and their own answers. They never see the folder, notes, votes, or who asked. Portfolio companies have none of these permissions, unless they are also a deal's founder.
+Founders see their company name, the date they applied, the questions sent to them, and their own answers. They never see the folder, notes, or votes. They never see who asked: a question carries the committee's name, and no committee member's name or email address appears in the platform or in an email to the founder, including its reply address. Portfolio companies have none of these permissions, unless they are also a deal's founder.
 
 ## Sign-in
 

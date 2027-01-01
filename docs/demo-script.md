@@ -44,7 +44,7 @@ Ruth opens the Pipeline Committee room on CargoConnect and LearnLite. She declar
 - [ ] Committee members see deals in their own committees' folders and in folders visible to members, and nothing else.
 - [ ] A member can't vote until they have answered the conflict question.
 - [ ] On CargoConnect, Joseph's declared conflict shows, and he can't vote.
-- [ ] The founder answers without choosing a password, and sees the committee's name but not Ruth's.
+- [ ] The founder answers without choosing a password, and sees the committee's name. Ruth's name and email address don't appear in the platform, the email, or its reply address.
 - [ ] Ruth sees the answer but not the founder's email address or phone number, in the platform or in her notification email.
 - [ ] On CargoConnect, Joseph can't ask questions or read the answers.
 - [ ] Scorecard criteria come from the committee's settings.

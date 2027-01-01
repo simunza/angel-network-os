@@ -10,7 +10,7 @@ Each network hosts its own instance. The target running cost is under $15 a mont
 
 - **Application intake:** a public form for founders with your network's own questions, and confirmation emails.
 - **Screening pipeline:** configurable folders, structured rejection reasons and applicant status emails.
-- **Committee room:** questions to founders without sharing contact details, conflict-of-interest declarations, scorecards, votes and decision records for minutes.
+- **Committee room:** questions to founders without sharing members' email addresses, conflict-of-interest declarations, scorecards, votes and decision records for minutes.
 - **Member deal flow:** angel profiles with an investment thesis, deal matching and soft-circle commitments.
 - **Portfolio reporting:** portfolio companies upload periodic reports and KPIs.
 - **Built for the network, not for one VC firm:** several committees, several currencies and instruments such as debt and revenue share.

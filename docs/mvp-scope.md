@@ -16,7 +16,7 @@ Section numbers refer to the product requirements document.
 | 4.3 Screening | Configurable folders, filters, rejection reasons, assigning an analyst, private notes | Scenes 2 and 3 |
 | 4.4 Applicant email | Stage templates, sending from the deal page, timeline log | Scenes 2 and 3 |
 | 4.5 Committee room | Conflict declarations, scorecards, votes, closing a vote, decision record export | Scene 4 |
-| Clarifications | A committee question, released by staff; the founder signs in and answers in the platform | Scene 4. Keeps questions and answers on record, and contact details private. |
+| Clarifications | A committee question, released by staff; the founder signs in and answers in the platform | Scene 4. Keeps questions and answers on record, and committee members' email addresses hidden from founders. |
 | 4.6 Document viewer | In-app PDF viewer, signed expiring links, view log | Scenes 2 and 4 |
 | 4.7 Soft-circles | Indicative amounts, name visibility choice, progress bar, syndicate lead flag | Scene 6 |
 | 4.8 Thesis matching | Angel profiles; matching on sector, stage and currency; alert email | Scene 5 |

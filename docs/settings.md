@@ -88,7 +88,7 @@ Each template has a subject and a body in Markdown, with placeholders such as `{
 | `shortlisted` | Admin or analyst sends it after a move forward | MVP |
 | `invited_to_pitch` | Admin or analyst sends it | MVP |
 | `more_information` | Admin or analyst sends it | MVP |
-| `clarification_request` *(planned)* | A question is sent to a founder. Links to the platform and doesn't include the question | MVP |
+| `clarification_request` *(planned)* | A question is sent to a founder. Names the committee, never the member who asked. Links to the platform and doesn't include the question | MVP |
 | `clarification_answered` *(planned)* | A founder answers. Goes to staff and the committee, without the founder's contact details | MVP |
 | `rejected` | Admin or analyst sends it after a move to Rejected | MVP |
 | `invested` | Admin only sends it after a move to Invested | MVP |

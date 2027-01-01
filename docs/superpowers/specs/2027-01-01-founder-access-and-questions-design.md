@@ -127,6 +127,8 @@ File questions, conditional questions, and separate forms per program wait until
 
 ## 5. Clarifications
 
+The main privacy rule is that **a founder never learns a committee member's email address or name**. A committee member can question a founder without giving away how to reach them.
+
 A clarification is one question and one answer about a deal. A follow-up is a new clarification. This keeps the record readable and avoids building a chat.
 
 ```mermaid
@@ -140,16 +142,17 @@ stateDiagram-v2
 ```
 
 - **Who asks.** Staff, and members of the committee that is reviewing the deal. A committee member must first declare that they have no conflict. The review must be open.
-- **Who releases.** The admin or an analyst. Several volunteers asking separately can send a founder overlapping questions, or show how the vote is leaning. Staff can't reword a question without the committee seeing the change: they decline it with a reason, and the member asks again.
+- **Who releases.** The admin or an analyst. Several volunteers asking separately can send a founder overlapping questions, or show how the vote is leaning. Staff also catch a question that a member has signed with their own name or email address. Staff can't reword a question without the committee seeing the change: they decline it with a reason, and the member asks again.
 - **Who reads.** Staff and the committee. A committee member with a declared conflict can't read the questions or the answers.
-- **What the founder sees.** The question comes from the committee, not from a named person.
-- **What the committee sees.** The answer, with no email address or phone number. This applies to notification emails and the deal timeline too.
+- **What the founder sees.** The question comes from the committee, for example "Pipeline Committee". The asker's name, email address, and user ID aren't sent to the founder's browser.
+- **What emails reveal.** Emails to the founder come from the network's `EMAIL_FROM` address, with `EMAIL_REPLY_TO` as the reply address. No committee member's address appears in From, Reply-To, Cc, Bcc, or the text. When a founder answers, each committee member gets a separate email, so nobody's address is shared through a recipient list.
+- **What the committee sees.** The answer. The existing rule still applies: the platform doesn't show committees the founder's email address or phone number.
 - **Answering.** Text, with one optional PDF or spreadsheet checked by the existing upload rules. An answer can't be edited after it is sent.
 - **Voting.** Members can change a vote until the review closes, so an answer can change a decision. Closing a review with an unanswered question shows a warning and doesn't block.
 
 Two limits to be honest about:
 
-- The platform hides contact details in its own fields. It can't hide them inside a pitch deck or an answer, and most decks include an email address.
+- The platform can keep committee members' addresses from founders, but it can only partly hide founders' addresses from committees. Most pitch decks include one. This is accepted.
 - Replies to a notification email go to `EMAIL_REPLY_TO`, the coordinator's mailbox, and don't reach the platform. The email says so and links to the question.
 
 The existing `more_information` email template stays, for staff who want to write to a founder by email.
@@ -190,7 +193,8 @@ If time runs short, ship without step 6 before you ship without step 3 or step 5
 - Disabling a membership ends its sessions and leaves the person's other network alone.
 - A founder can't read another deal, or anything on their own deal beyond section 3.3.
 - A member who founded a deal can't see or vote on it as a committee member.
-- A committee member never receives a founder's email address or phone number, in page data, emails, or the timeline.
+- A founder never receives a committee member's name, email address, or user ID, in page data, email headers, or email text.
+- A committee member never receives a founder's email address or phone number from a platform field, in page data, emails, or the timeline.
 - A conflicted member can't ask or read clarifications.
 - Editing or archiving a question leaves earlier answers unchanged.
 - Retention deletes answers, clarifications, and their files, and removes a founder's user and `auth_users` rows when nothing else uses them.
