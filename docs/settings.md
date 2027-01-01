@@ -30,6 +30,18 @@ Anything that differs from one network to another lives here, not in code. The a
 | Intake open | Yes / no, with a "closed" message | Open | MVP |
 | Pledge-to-close target | Days | 14 | Fixed (used after the MVP) |
 
+### Application questions *(planned)*
+
+The core application fields are fixed, because matching, filters, and committee screens use them. The admin adds questions after them. Questions live in their own table, `application_questions`.
+
+| Setting | Type | Default | MVP |
+| :--- | :--- | :--- | :--- |
+| Questions | Ordered list of up to 20: label, help text, type, required, staff only | None | MVP |
+
+The types are short text, long text, number, yes or no, choose one, choose several, and web link. Archiving a question removes it from the form and keeps past answers.
+
+Ask only what your network uses to decide, and check that your consent text covers it.
+
 ## Pipeline
 
 | Setting | Type | Default | MVP |
@@ -76,6 +88,8 @@ Each template has a subject and a body in Markdown, with placeholders such as `{
 | `shortlisted` | Admin or analyst sends it after a move forward | MVP |
 | `invited_to_pitch` | Admin or analyst sends it | MVP |
 | `more_information` | Admin or analyst sends it | MVP |
+| `clarification_request` *(planned)* | A question is sent to a founder. Links to the platform and doesn't include the question | MVP |
+| `clarification_answered` *(planned)* | A founder answers. Goes to staff and the committee, without the founder's contact details | MVP |
 | `rejected` | Admin or analyst sends it after a move to Rejected | MVP |
 | `invested` | Admin only sends it after a move to Invested | MVP |
 | `deal_match_alert` | Admin alerts matched angels | MVP |

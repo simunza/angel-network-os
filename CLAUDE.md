@@ -6,7 +6,7 @@ Angel Network OS is open-source software that any angel network can run on its o
 
 ## Data and multi-network rules
 
-- Every table has a `network_id`. Every query is scoped by the `network_id` from the signed-in user's session, never from the URL or request body.
+- Every table has a `network_id`, except the three Better Auth identity tables (`auth_users`, `auth_accounts`, `auth_verifications`), which only the auth module reads. Every query is scoped by the `network_id` from the signed-in user's session, never from the URL or request body.
 - Network-specific values (folders, scorecards, rejection reasons, currencies, wording) live in settings, not in code.
 - Permission checks happen on the server, in the one permission module that every route and server action calls. Hiding a button is never the only check.
 - The audit log is append-only.

@@ -68,7 +68,7 @@ One row per network. See [settings.md](settings.md) for what each value means.
 
 ### users
 
-People who can sign in. Applicants never sign in, so they are not users.
+People who can sign in. Applying doesn't create a user. A founder becomes one when the first clarification is sent to them *(planned)*.
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
@@ -386,6 +386,86 @@ Append-only. The application never updates or deletes rows. The deal timeline is
 | metadata | jsonb | For example `{ from_folder, to_folder }` |
 | ip_address | inet, nullable | |
 | created_at | timestamptz | |
+
+## Planned for the MVP
+
+These changes aren't in the Drizzle schema yet. See the [design](superpowers/specs/2027-01-01-founder-access-and-questions-design.md). When each one is built, move it into the sections above.
+
+### Sign-in
+
+| Table | Change |
+| :--- | :--- |
+| auth_users | New. One row per email address, owned by Better Auth. No `network_id`. |
+| auth_accounts | New. Required by Better Auth. No `network_id`. |
+| auth_verifications | New. Replaces `verification_tokens`. No `network_id`. |
+| users | Add `auth_user_id` (uuid → auth_users), unique with `network_id`. Add `founder` to the role enum. |
+| sessions | Use Better Auth's columns and keep `network_id`. |
+
+### application_questions
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| network_id | uuid | |
+| position | integer | Display order |
+| label | text | |
+| help_text | text, nullable | |
+| type | enum: `short_text`, `long_text`, `number`, `yes_no`, `single_choice`, `multi_choice`, `url` | |
+| options | text[] | For the choice types; otherwise empty |
+| required | boolean | |
+| staff_only | boolean | Hides answers from committees |
+| archived_at | timestamptz, nullable | Archived questions leave the form and keep their answers |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
+
+### application_answers
+
+Unique on `(deal_id, question_id)`.
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| network_id | uuid | |
+| deal_id | uuid | |
+| question_id | uuid → application_questions | |
+| question_snapshot | jsonb | Label, type, options, and `staff_only` as they were when the founder applied |
+| value | jsonb | Checked against the question's type |
+| created_at | timestamptz | |
+
+### deal_founders
+
+Links a founder's user to their application. Created when the first clarification is sent.
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| deal_id | uuid | Primary key with user_id |
+| user_id | uuid | |
+| network_id | uuid | |
+| created_at | timestamptz | |
+
+### clarifications
+
+One question to a founder, and its answer.
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| network_id | uuid | |
+| deal_id | uuid | |
+| review_id | uuid → committee_reviews, nullable | Null when staff ask outside a review |
+| asked_by | uuid → users, nullable | Never shown to the founder |
+| question | text | |
+| status | enum: `pending`, `sent`, `answered`, `declined`, `closed` | |
+| released_by | uuid → users, nullable | |
+| sent_at | timestamptz, nullable | |
+| declined_reason | text, nullable | Required when declined |
+| answer | text, nullable | |
+| answered_by | uuid → users, nullable | |
+| answered_at | timestamptz, nullable | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
+
+`documents` gains a nullable `clarification_id` for a file attached to an answer. `deal_id` is still set.
 
 ## After the MVP
 

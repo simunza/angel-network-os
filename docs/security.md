@@ -11,10 +11,14 @@ Who can see and do what, and how confidential documents are protected. Every rul
 | Committee member | A member who sits on one or more committees | Magic link |
 | Member | A verified angel investor | Magic link |
 | Portfolio company | A founder whose company the network invested in | Magic link |
-| Applicant | A founder applying for funding | Never signs in |
+| Founder | A founder applying for funding | Applies without signing in. Magic link to answer a question *(planned)* |
 | Guest | A co-investor from another network | Expiring link (after the MVP) |
 
 "Committee member" is not a separate role: it is a member with a row in `committee_members`. A user has exactly one role.
+
+Items marked *(planned)* follow the [founder access design](superpowers/specs/2027-01-01-founder-access-and-questions-design.md) and aren't built yet.
+
+Founder access *(planned)* comes from a row in `deal_founders`, not only from the `founder` role, because a member or a portfolio company can also apply for funding. An analyst or member who is a deal's founder loses their usual access to that deal.
 
 ## Permissions
 
@@ -54,7 +58,21 @@ Who can see and do what, and how confidential documents are protected. Every rul
 
 An admin never votes: the coordinator runs the process. If a network wants its coordinator to vote, the coordinator also needs a separate member account. Committee chair (`is_chair`) is displayed in the committee UI and exported decision records; in MVP, the admin opens and closes committee votes.
 
-Committee members don't see the founder's email address or phone number. Only the admin and analyst do.
+Committee members don't see the founder's email address or phone number. Only the admin and analyst do. The platform can't hide contact details that a founder writes inside a pitch deck or an answer.
+
+### Questions and clarifications *(planned)*
+
+| Action | Admin | Analyst | Committee member | Member | Founder |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Edit the application questions | ✓ | | | | |
+| See application answers | ✓ | ✓ | Committee, except staff-only answers | | |
+| Ask a clarification | ✓ | ✓ | Committee, while the review is open and after declaring no conflict | | |
+| Release or decline a committee member's question | ✓ | ✓ | | | |
+| See clarifications and answers | ✓ | ✓ | Committee, unless they declared a conflict | | Sent to them |
+| Answer a clarification | | | | | Own deal |
+| Correct a founder's email address | ✓ | ✓ | | | |
+
+Founders see their company name, the date they applied, the questions sent to them, and their own answers. They never see the folder, notes, votes, or who asked. Portfolio companies have none of these permissions, unless they are also a deal's founder.
 
 ## Sign-in
 
@@ -62,6 +80,8 @@ Committee members don't see the founder's email address or phone number. Only th
 - Sessions last 30 days and are stored in the database (`sessions` table). Disabling a user immediately deletes all of their session rows, and every request checks that `users.status = 'active'`, so re-enabling does not restore old cookies.
 - Requests for a magic link always show the same message, whether or not the email address has an account, so the form can't be used to find out who is a member.
 - Magic-link requests and public form submissions are rate-limited by IP address and by email address.
+- *(Planned)* Better Auth handles magic links and sessions. It identifies the person; the permission module still decides what they can do. The rules in this section don't change.
+- *(Planned)* A founder's account is created when the first question is sent to them, not when they apply.
 
 ## Documents
 
@@ -74,11 +94,11 @@ Committee members don't see the founder's email address or phone number. Only th
 ## Personal data
 
 - The application form collects only the fields listed in the PRD, and records which version of the consent text the founder agreed to.
-- Rejected applications are deleted after the period set in settings (24 months after `deals.rejected_at` by default), by a nightly job. The job deletes associated R2 objects and `documents` rows, `messages` (recipient/subject/body), `notes`, and `committee_reviews` (plus child conflicts/votes), and scrubs founder PII from `audit_logs.metadata` while keeping non-PII event records.
+- Rejected applications are deleted after the period set in settings (24 months after `deals.rejected_at` by default), by a nightly job. The job deletes associated R2 objects and `documents` rows, `messages` (recipient/subject/body), `notes`, application answers and clarifications *(planned)*, and `committee_reviews` (plus child conflicts/votes), and scrubs founder PII from `audit_logs.metadata` while keeping non-PII event records.
 - The admin can export or delete one applicant's data on request.
 - Backups are encrypted and stored in a separate bucket. Restoring a backup is tested before go-live.
 - Logs never contain document contents, magic-link tokens or full email bodies.
 
 ## Isolation between networks
 
-Every query is scoped by `network_id`, taken from the signed-in user's session, never from the URL or request body. On unauthenticated routes (`/login`, `/apply`), the server resolves `network_id` from the request `Host`/subdomain (falling back to the single default network in single-network deployments or `localhost:3000`). Automated tests check that a user of one network can't read another network's deal, document, vote or report.
+Every query is scoped by `network_id`, taken from the signed-in user's session, never from the URL or request body. The planned `auth_users`, `auth_accounts`, and `auth_verifications` tables are the only ones without a `network_id`; only the auth module reads them. On unauthenticated routes (`/login`, `/apply`), the server resolves `network_id` from the request `Host`/subdomain (falling back to the single default network in single-network deployments or `localhost:3000`). Automated tests check that a user of one network can't read another network's deal, document, vote or report.
