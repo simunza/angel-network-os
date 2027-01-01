@@ -66,7 +66,39 @@
     "previousPage": "Previous",
     "nextPage": "Next",
     "pageOf": "Page {page} of {totalPages}",
-    "loading": "Loading deals..."
+    "loading": "Loading deals...",
+    "backToDeals": "Back to deals",
+    "backToDeal": "Back to {company}",
+    "detailLoading": "Loading deal...",
+    "summaryHeading": "Summary",
+    "detailsHeading": "Deal details",
+    "founderHeading": "Founder",
+    "documentsHeading": "Documents",
+    "noDocuments": "No documents available.",
+    "openDocument": "Open",
+    "downloadDocument": "Download",
+    "downloadingDocument": "Preparing download...",
+    "instrumentLabel": "Instrument",
+    "locationLabel": "Location",
+    "founderNameLabel": "Name",
+    "founderEmailLabel": "Email",
+    "founderPhoneLabel": "Phone",
+    "rejectionReasonLabel": "Rejection reason",
+    "documentKind": {
+      "deck": "Pitch deck",
+      "financials": "Financial statements",
+      "diligence": "Due diligence",
+      "report": "Report",
+      "other": "Other"
+    },
+    "viewer": {
+      "loading": "Loading document...",
+      "loadError": "This document could not be shown.",
+      "tryAgain": "Try again",
+      "pageAriaLabel": "Page {page} of {total}",
+      "downloadHint": "This file type cannot be previewed in the browser. Download it to view.",
+      "downloadError": "Could not prepare the download link. Please try again."
+    }
   },
   "apply": {
     "title": "Apply for funding — {networkName}",
