@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
@@ -45,6 +46,13 @@ async function LoginContent({
       ) : null}
 
       <LoginForm nextPath={nextPath} />
+
+      <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+        Raising funding?{" "}
+        <Link href="/apply" className="font-medium underline">
+          {t("dashboard.navApply")}
+        </Link>
+      </p>
     </main>
   );
 }

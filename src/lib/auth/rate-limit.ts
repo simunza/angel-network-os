@@ -57,3 +57,13 @@ export const magicLinkEmailLimiter = createRateLimiter({
   maxRequests: 5,
   windowMs: 15 * 60 * 1000,
 });
+
+export const intakeIpLimiter = createRateLimiter({
+  maxRequests: 15,
+  windowMs: 60 * 60 * 1000,
+});
+
+export const intakeEmailLimiter = createRateLimiter({
+  maxRequests: 5,
+  windowMs: 60 * 60 * 1000,
+});
