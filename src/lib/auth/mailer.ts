@@ -1,4 +1,7 @@
-import { sendTransactionalEmail } from "@/lib/email/send";
+import {
+  sendTransactionalEmail,
+  type SendEmailResult,
+} from "@/lib/email/send";
 
 export interface SendMagicLinkParams {
   toEmail: string;
@@ -8,7 +11,7 @@ export interface SendMagicLinkParams {
 
 export async function sendMagicLinkEmail(
   params: SendMagicLinkParams
-): Promise<{ provider: "resend" | "smtp" | "console"; messageId?: string }> {
+): Promise<SendEmailResult> {
   const subject = `Sign in to ${params.networkName}`;
   const text = [
     `Use this link to sign in to ${params.networkName}:`,
@@ -22,6 +25,5 @@ export async function sendMagicLinkEmail(
     toEmail: params.toEmail,
     subject,
     text,
-    redactLogDetails: true,
   });
 }

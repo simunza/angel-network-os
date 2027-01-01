@@ -20,6 +20,7 @@ export function ApplyForm(props: ApplyFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState(true);
 
   const ids = {
     companyName: useId(),
@@ -59,6 +60,7 @@ export function ApplyForm(props: ApplyFormProps) {
       const data = (await response.json()) as {
         ok?: boolean;
         email?: string;
+        emailSent?: boolean;
         error?: string;
       };
 
@@ -68,6 +70,7 @@ export function ApplyForm(props: ApplyFormProps) {
       }
 
       setSubmittedEmail(data.email ?? "");
+      setEmailSent(data.emailSent ?? true);
     } catch {
       setErrorMessage("Network error while submitting. Please try again.");
     } finally {
@@ -84,10 +87,15 @@ export function ApplyForm(props: ApplyFormProps) {
       >
         <h2 className="text-xl font-semibold">{t("apply.successTitle")}</h2>
         <p className="text-base">
-          {t("apply.successBody", {
-            networkName: props.networkName,
-            email: submittedEmail,
-          })}
+          {emailSent
+            ? t("apply.successBody", {
+                networkName: props.networkName,
+                email: submittedEmail,
+              })
+            : t("apply.successBodyNoEmail", {
+                networkName: props.networkName,
+                email: submittedEmail,
+              })}
         </p>
       </section>
     );

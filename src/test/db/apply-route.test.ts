@@ -1,0 +1,282 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
+import { db, getSql } from "@/db";
+import {
+  deals,
+  folders,
+  messages,
+  networks,
+  networkSettings,
+} from "@/db/schema";
+import { deliverMessage } from "@/lib/email/deliver";
+import { parseNetworkSettings } from "@/lib/settings/schema";
+import { POST } from "@/app/api/apply/route";
+
+const mocks = vi.hoisted(() => ({
+  sendTransactionalEmail: vi.fn(),
+  putPrivateObject: vi.fn(),
+  deletePrivateObject: vi.fn(),
+  actualDeliverMessage: null as null | ((params: {
+    networkId: string;
+    messageId: string;
+    actorId: string | null;
+  }) => Promise<{ delivered: boolean }>),
+}));
+
+vi.mock("@/lib/email/send", () => ({
+  sendTransactionalEmail: mocks.sendTransactionalEmail,
+}));
+
+vi.mock("@/lib/storage/s3", () => ({
+  putPrivateObject: mocks.putPrivateObject,
+  deletePrivateObject: mocks.deletePrivateObject,
+}));
+
+vi.mock("@/lib/email/deliver", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/email/deliver")>();
+  mocks.actualDeliverMessage = actual.deliverMessage;
+  return {
+    deliverMessage: vi.fn(
+      (params: {
+        networkId: string;
+        messageId: string;
+        actorId: string | null;
+      }) => mocks.actualDeliverMessage!(params)
+    ),
+  };
+});
+
+const DECK_BYTES = Buffer.from(
+  "%PDF-1.4\n%fictional\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+);
+
+function buildFormData(founderEmail: string): FormData {
+  const formData = new FormData();
+  formData.set("companyName", "MaizeLink");
+  formData.set("founderName", "Founder Person");
+  formData.set("founderEmail", founderEmail);
+  formData.set("country", "ZM");
+  formData.set("city", "Lusaka");
+  formData.set("sector", "Agritech");
+  formData.set("stage", "Seed");
+  formData.set("currency", "ZMW");
+  formData.set("askAmount", "50000");
+  formData.set("instrument", "SAFE");
+  formData.set(
+    "summary",
+    "A short summary of the business and its traction."
+  );
+  formData.set("consentAccepted", "on");
+  formData.set("consentVersion", "1");
+  formData.set(
+    "deck",
+    new File([DECK_BYTES], "deck.pdf", { type: "application/pdf" })
+  );
+  return formData;
+}
+
+function buildRequest(host: string, formData: FormData): NextRequest {
+  return new NextRequest(`http://${host}/api/apply`, {
+    method: "POST",
+    headers: { host },
+    body: formData,
+  });
+}
+
+async function createNetwork(slug: string) {
+  const [network] = await db
+    .insert(networks)
+    .values({ name: `${slug} Network`, slug })
+    .returning();
+  await db.insert(networkSettings).values({
+    networkId: network.id,
+    settings: parseNetworkSettings({
+      deals: { currencies: ["ZMW", "USD", "KES"], defaultCurrency: "ZMW" },
+    }),
+    consentText: "Test consent text",
+    consentVersion: 1,
+  });
+  const [inbox] = await db
+    .insert(folders)
+    .values({
+      networkId: network.id,
+      name: "Inbox",
+      position: 0,
+      type: "inbox",
+    })
+    .returning();
+  return { network, inbox };
+}
+
+async function createDeal(networkId: string, folderId: string) {
+  const [deal] = await db
+    .insert(deals)
+    .values({
+      networkId,
+      folderId,
+      companyName: "ExampleCo",
+      founderName: "Founder Person",
+      founderEmail: "exampleco@example.org",
+      country: "ZM",
+      sector: "Fintech",
+      stage: "Seed",
+      askAmount: "10000.00",
+      currency: "USD",
+      instrument: "SAFE",
+      summary: "An example company summary.",
+      source: "form",
+    })
+    .returning();
+  return deal;
+}
+
+describe("POST /api/apply email truth", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.sendTransactionalEmail.mockResolvedValue({
+      delivered: false,
+      reason: "not_configured",
+    });
+    mocks.putPrivateObject.mockResolvedValue(undefined);
+    mocks.deletePrivateObject.mockResolvedValue(undefined);
+    vi.mocked(deliverMessage).mockImplementation((params) =>
+      mocks.actualDeliverMessage!(params)
+    );
+  });
+
+  afterAll(async () => {
+    await getSql().end();
+  });
+
+  it("records a failed message and reports emailSent false when no provider is configured", async () => {
+    const { network } = await createNetwork("noprovider");
+    const host = "noprovider.localhost:3000";
+
+    const response = await POST(
+      buildRequest(host, buildFormData("noprovider@example.org"))
+    );
+    const payload = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(payload.ok).toBe(true);
+    expect(payload.emailSent).toBe(false);
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.networkId, network.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("failed");
+    expect(rows[0].sentAt).toBeNull();
+    expect(rows[0].providerId).toBeNull();
+
+    const dealRows = await db
+      .select()
+      .from(deals)
+      .where(eq(deals.networkId, network.id));
+    expect(dealRows).toHaveLength(1);
+  });
+
+  it("records a sent message and reports emailSent true when the provider succeeds", async () => {
+    mocks.sendTransactionalEmail.mockResolvedValue({
+      delivered: true,
+      provider: "smtp",
+      messageId: "mailpit-message-1",
+    });
+    const { network } = await createNetwork("providersuccess");
+    const host = "providersuccess.localhost:3000";
+
+    const response = await POST(
+      buildRequest(host, buildFormData("providersuccess@example.org"))
+    );
+    const payload = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(payload.emailSent).toBe(true);
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.networkId, network.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("sent");
+    expect(rows[0].sentAt).not.toBeNull();
+    expect(rows[0].providerId).toBe("mailpit-message-1");
+  });
+
+  it("still returns 201 with exactly one deal when deliverMessage throws", async () => {
+    vi.mocked(deliverMessage).mockRejectedValueOnce(
+      new Error("database exploded")
+    );
+    const { network } = await createNetwork("deliverthrows");
+    const host = "deliverthrows.localhost:3000";
+
+    const response = await POST(
+      buildRequest(host, buildFormData("deliverthrows@example.org"))
+    );
+    const payload = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(payload.ok).toBe(true);
+    expect(payload.emailSent).toBe(false);
+
+    const dealRows = await db
+      .select()
+      .from(deals)
+      .where(eq(deals.networkId, network.id));
+    expect(dealRows).toHaveLength(1);
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.networkId, network.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("queued");
+    expect(rows[0].sentAt).toBeNull();
+  });
+
+  it("sends nothing and changes nothing when given another network's message ID", async () => {
+    mocks.sendTransactionalEmail.mockResolvedValue({
+      delivered: true,
+      provider: "smtp",
+      messageId: "should-not-send",
+    });
+    const { network: networkA, inbox: inboxA } = await createNetwork("neta");
+    const { network: networkB } = await createNetwork("netb");
+
+    const deal = await createDeal(networkA.id, inboxA.id);
+    const [message] = await db
+      .insert(messages)
+      .values({
+        networkId: networkA.id,
+        dealId: deal.id,
+        templateKey: "application_received",
+        toEmail: "neta@example.org",
+        subject: "Subject",
+        body: "Body",
+        sentBy: null,
+        status: "queued",
+        sentAt: null,
+      })
+      .returning();
+
+    const result = await deliverMessage({
+      networkId: networkB.id,
+      messageId: message.id,
+      actorId: null,
+    });
+
+    expect(result.delivered).toBe(false);
+    expect(mocks.sendTransactionalEmail).not.toHaveBeenCalled();
+
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.id, message.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("queued");
+    expect(rows[0].sentAt).toBeNull();
+    expect(rows[0].providerId).toBeNull();
+  });
+});

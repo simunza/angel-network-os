@@ -54,7 +54,8 @@
     "submitButton": "Submit application",
     "submittingButton": "Submitting...",
     "successTitle": "Application received",
-    "successBody": "Thank you for applying to {networkName}. A confirmation email has been sent to {email}."
+    "successBody": "Thank you for applying to {networkName}. A confirmation email has been sent to {email}.",
+    "successBodyNoEmail": "Thank you for applying to {networkName}. We have your application, but we couldn't send a confirmation email to {email}. You don't need to apply again."
   },
   "import": {
     "title": "Import Members & Portfolio Companies",

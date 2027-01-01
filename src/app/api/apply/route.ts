@@ -13,7 +13,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { intakeEmailLimiter, intakeIpLimiter } from "@/lib/auth/rate-limit";
 import { resolvePublicNetwork } from "@/lib/auth/tenant";
 import { buildIntakeSchema } from "@/lib/deals/intake";
-import { sendTransactionalEmail } from "@/lib/email/send";
+import { deliverMessage } from "@/lib/email/deliver";
 import { renderTemplate } from "@/lib/email/templates";
 import { parseNetworkSettings } from "@/lib/settings/schema";
 import {
@@ -209,11 +209,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const [tpl] = await db
+    .select()
+    .from(emailTemplates)
+    .where(
+      and(
+        eq(emailTemplates.networkId, network.id),
+        eq(emailTemplates.key, "application_received"),
+        eq(emailTemplates.locale, settings.identity.defaultLocale)
+      )
+    )
+    .limit(1);
+
+  const vars = {
+    company_name: parsed.data.companyName,
+    founder_name: parsed.data.founderName,
+    network_name: network.name,
+  };
+  const subject = renderTemplate(
+    tpl?.subject ?? "Application received — {{company_name}}",
+    vars
+  );
+  const body = renderTemplate(
+    tpl?.body ??
+      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
+    vars
+  );
+
   const now = new Date();
   let createdDealId: string;
+  let createdMessageId: string;
 
   try {
-    createdDealId = await db.transaction(async (tx) => {
+    const created = await db.transaction(async (tx) => {
       const [deal] = await tx
         .insert(deals)
         .values({
@@ -277,8 +305,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ipAddress: ip === "local" ? null : ip,
       });
 
-      return deal.id;
+      const [message] = await tx
+        .insert(messages)
+        .values({
+          networkId: network.id,
+          dealId: deal.id,
+          templateKey: "application_received",
+          toEmail: parsed.data.founderEmail,
+          subject,
+          body,
+          sentBy: null,
+          status: "queued",
+          sentAt: null,
+        })
+        .returning({ id: messages.id });
+
+      return { dealId: deal.id, messageId: message.id };
     });
+    createdDealId = created.dealId;
+    createdMessageId = created.messageId;
   } catch (err) {
     await Promise.allSettled(uploadedKeys.map((k) => deletePrivateObject(k)));
     console.error("Deal persistence failed:", err);
@@ -288,67 +333,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const [tpl] = await db
-    .select()
-    .from(emailTemplates)
-    .where(
-      and(
-        eq(emailTemplates.networkId, network.id),
-        eq(emailTemplates.key, "application_received"),
-        eq(emailTemplates.locale, settings.identity.defaultLocale)
-      )
-    )
-    .limit(1);
-
-  const vars = {
-    company_name: parsed.data.companyName,
-    founder_name: parsed.data.founderName,
-    network_name: network.name,
-  };
-  const subject = renderTemplate(
-    tpl?.subject ?? "Application received — {{company_name}}",
-    vars
-  );
-  const body = renderTemplate(
-    tpl?.body ??
-      "Hi {{founder_name}},\n\nThank you for applying to {{network_name}} with {{company_name}}.",
-    vars
-  );
-
-  let status: "sent" | "failed" = "sent";
-  let providerId: string | null = null;
-  let sentAt: Date | null = new Date();
+  let emailSent = false;
   try {
-    const emailResult = await sendTransactionalEmail({
-      toEmail: parsed.data.founderEmail,
-      subject,
-      text: body,
-      redactLogDetails: false,
+    const delivery = await deliverMessage({
+      networkId: network.id,
+      messageId: createdMessageId,
+      actorId: null,
     });
-    providerId = emailResult.messageId ?? null;
-  } catch {
-    status = "failed";
-    sentAt = null;
+    emailSent = delivery.delivered;
+  } catch (err) {
+    // Nothing after the commit may turn a saved application into an error
+    // response. The founder's application is safe; only the email outcome is
+    // unknown.
+    console.error(
+      `[apply] delivery step failed: ${
+        err instanceof Error ? err.name : "Error"
+      }`
+    );
   }
-
-  await db.insert(messages).values({
-    networkId: network.id,
-    dealId: createdDealId,
-    templateKey: "application_received",
-    toEmail: parsed.data.founderEmail,
-    subject,
-    body,
-    sentBy: null,
-    providerId,
-    status,
-    sentAt,
-  });
 
   return NextResponse.json(
     {
       ok: true,
       dealId: createdDealId,
       email: parsed.data.founderEmail,
+      emailSent,
     },
     { status: 201 }
   );
