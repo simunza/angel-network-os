@@ -1,5 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { db, getSql } from "./index";
+import { putPrivateObject } from "../lib/storage/s3";
+import { buildDemoPdf } from "./demo-pdf";
 import {
   auditLogs,
   commitments,
@@ -563,7 +565,93 @@ async function main(): Promise<void> {
     }
   });
 
+  await uploadDemoDocuments();
+
   console.info("Lakeside Angel Network seed complete.");
+}
+
+function formatMoney(amount: string, currency: string): string {
+  const value = Number(amount);
+  return `${currency} ${value.toLocaleString("en-US")}`;
+}
+
+/**
+ * Uploads a generated PDF for every seeded document, and repairs existing
+ * demo databases too. Decks get two pages (company and summary, then ask,
+ * stage and sector); financial summaries get one page of invented figures.
+ */
+async function uploadDemoDocuments(): Promise<void> {
+  const [network] = await db
+    .select({ id: networks.id })
+    .from(networks)
+    .where(eq(networks.slug, "demo"))
+    .limit(1);
+  if (!network) return;
+
+  const rows = await db
+    .select({
+      documentId: documents.id,
+      kind: documents.kind,
+      storageKey: documents.storageKey,
+      companyName: deals.companyName,
+      summary: deals.summary,
+      askAmount: deals.askAmount,
+      currency: deals.currency,
+      stage: deals.stage,
+      sector: deals.sector,
+    })
+    .from(documents)
+    .innerJoin(deals, eq(documents.dealId, deals.id))
+    .where(
+      and(
+        eq(documents.networkId, network.id),
+        like(documents.storageKey, "demo/demo-%")
+      )
+    );
+
+  try {
+    for (const row of rows) {
+      const pages =
+        row.kind === "financials"
+          ? [
+              [
+                "Financial summary",
+                `Revenue (last 12 months): ${formatMoney(row.askAmount, row.currency)}`,
+                "Gross margin: 38%",
+                "Monthly operating costs: 45% of revenue",
+                "Cash on hand: about 6 months of runway",
+              ],
+            ]
+          : [
+              [row.companyName, row.summary],
+              [
+                `Ask: ${formatMoney(row.askAmount, row.currency)}`,
+                `Stage: ${row.stage}`,
+                `Sector: ${row.sector}`,
+              ],
+            ];
+      const pdf = buildDemoPdf(pages);
+      await putPrivateObject({
+        key: row.storageKey,
+        body: pdf,
+        contentType: "application/pdf",
+      });
+      await db
+        .update(documents)
+        .set({ sizeBytes: pdf.byteLength })
+        .where(
+          and(
+            eq(documents.id, row.documentId),
+            eq(documents.networkId, network.id)
+          )
+        );
+    }
+  } catch (err) {
+    throw new Error(
+      "Demo document upload failed. Is the storage service running? Start it with: docker compose up -d",
+      { cause: err }
+    );
+  }
 }
 
 main()
