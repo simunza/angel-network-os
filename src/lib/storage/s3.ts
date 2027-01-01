@@ -86,17 +86,37 @@ export async function putPrivateObject(params: {
   );
 }
 
+/**
+ * Builds a Content-Disposition header value that survives non-ASCII file
+ * names. The ASCII filename is a safe fallback for old clients; the
+ * filename* parameter carries the real name, percent-encoded.
+ */
+export function contentDisposition(
+  type: "inline" | "attachment",
+  fileName: string
+): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(fileName.toWellFormed()).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
 export async function getSignedDownloadUrl(params: {
   key: string;
   fileName: string;
   ttlSeconds?: number;
+  disposition?: "inline" | "attachment";
 }): Promise<string> {
   const cfg = getStorageConfig();
-  const safeFileName = params.fileName.replace(/["\r\n\\]/g, "_");
   const command = new GetObjectCommand({
     Bucket: cfg.bucket,
     Key: params.key,
-    ResponseContentDisposition: `inline; filename="${safeFileName}"`,
+    ResponseContentDisposition: contentDisposition(
+      params.disposition ?? "inline",
+      params.fileName
+    ),
   });
   return getSignedUrl(getS3Client(), command, {
     expiresIn: params.ttlSeconds ?? cfg.signedUrlTtl,

@@ -284,6 +284,25 @@ describe("POST /api/apply email truth", () => {
     expect(rows[0].sentAt).toBeNull();
   });
 
+  it("does not count failed validation attempts against the email limit", async () => {
+    await createNetwork("emaillimit");
+    const host = "emaillimit.localhost:3000";
+    const email = "emaillimit@example.org";
+
+    for (let i = 0; i < 5; i += 1) {
+      const badForm = buildFormData(email);
+      badForm.set("summary", "short");
+      const badResponse = await POST(buildRequest(host, badForm));
+      expect(badResponse.status).toBe(400);
+    }
+
+    const response = await POST(buildRequest(host, buildFormData(email)));
+    const payload = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(payload.ok).toBe(true);
+  });
+
   it("sends nothing and changes nothing when given another network's message ID", async () => {
     mocks.sendTransactionalEmail.mockResolvedValue({
       delivered: true,

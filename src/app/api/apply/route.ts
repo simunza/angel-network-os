@@ -94,12 +94,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 429 }
     );
   }
-  if (rawEmail && !intakeEmailLimiter.check(`intake-email:${rawEmail}`).allowed) {
-    return NextResponse.json(
-      { error: "Too many applications for this email address. Please try again later." },
-      { status: 429 }
-    );
-  }
 
   const intakeSchema = buildIntakeSchema(settings);
   const parsed = intakeSchema.safeParse({
@@ -194,6 +188,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(
       { error: "Network intake folder is not configured." },
       { status: 500 }
+    );
+  }
+
+  // The email limit only counts attempts that got past validation, so a
+  // founder who corrects a few mistakes isn't locked out for the hour.
+  if (rawEmail && !intakeEmailLimiter.check(`intake-email:${rawEmail}`).allowed) {
+    return NextResponse.json(
+      { error: "Too many applications for this email address. Please try again later." },
+      { status: 429 }
     );
   }
 
