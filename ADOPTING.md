@@ -15,12 +15,13 @@ Each network runs its own copy of the software, on a server it controls. Your ne
 ## Set up *(planned)*
 
 1. Install Docker on the server.
-2. Clone this repository and copy `.env.example` to `.env`. Fill in each value.
-3. Run `docker compose up -d`.
-4. Allow the document viewer to fetch files from storage. In Cloudflare R2, open the bucket's Settings → CORS Policy and allow `GET` from the platform's own address, with `Range` as an allowed header. Don't allow `*` as the origin: it would let a page on any website read a document if it got hold of a signed link. See https://developers.cloudflare.com/r2/buckets/cors.
-5. Open the platform, create the first admin account, and fill in your network's settings: name, logo, currencies, folders, committees, scorecard criteria and email templates. See [docs/settings.md](docs/settings.md).
-6. Import your members and portfolio companies from CSV.
-7. Adapt the consent wording in [docs/consent-template.md](docs/consent-template.md) and add it to your application form.
+2. Clone this repository and copy `.env.example` to `.env`. Fill in each value. Set `AUTH_SECRET` to a random string of at least 32 characters (changing `AUTH_SECRET` signs everyone out).
+3. Configure your reverse proxy (Caddy, Nginx, Cloudflare, etc.) to pass the original `Host` header and **replace** `X-Forwarded-For` with the visitor's real IP address rather than appending to it — otherwise visitors can forge an address to get around sign-in rate limits.
+4. Run `docker compose up -d`.
+5. Allow the document viewer to fetch files from storage. In Cloudflare R2, open the bucket's Settings → CORS Policy and allow `GET` from the platform's own address, with `Range` as an allowed header. Don't allow `*` as the origin: it would let a page on any website read a document if it got hold of a signed link. See https://developers.cloudflare.com/r2/buckets/cors.
+6. Open the platform, create the first admin account, and fill in your network's settings: name, logo, currencies, folders, committees, scorecard criteria and email templates. See [docs/settings.md](docs/settings.md).
+7. Import your members and portfolio companies from CSV.
+8. Adapt the consent wording in [docs/consent-template.md](docs/consent-template.md) and add it to your application form.
 
 ## Try it first with demo data *(planned)*
 

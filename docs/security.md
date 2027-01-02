@@ -78,11 +78,11 @@ Founders see their company name, the date they applied, the questions sent to th
 
 ## Sign-in
 
-- Magic links expire after 15 minutes and work once.
-- Sessions last 30 days and are stored in the database (`sessions` table). Disabling a user immediately deletes all of their session rows, and every request checks that `users.status = 'active'`, so re-enabling does not restore old cookies.
+- Better Auth handles magic links and sessions (called directly from server actions, with no mounted `/api/auth` route). It identifies the person; the permission module still decides what they can do.
+- Magic links expire after 15 minutes and work once. Opening a link displays a confirmation page with a **Sign in** button, and only pressing the button uses up the token (so mail scanners cannot consume links).
+- Sessions last 30 days (not renewed) and are stored in the database (`sessions` table). The session token is stored as it is and protected by the signed `HttpOnly` session cookie. Disabling a user must also call `revokeAllUserSessions` in the same step to delete their session rows immediately, and every request checks that `users.status = 'active'`, so re-enabling does not restore old cookies.
 - Requests for a magic link always show the same message, whether or not the email address has an account, so the form can't be used to find out who is a member.
 - Magic-link requests and public form submissions are rate-limited by IP address and by email address.
-- *(Planned)* Better Auth handles magic links and sessions. It identifies the person; the permission module still decides what they can do. The rules in this section don't change.
 - *(Planned)* A founder's account is created when the first question is sent to them, not when they apply.
 
 ## Documents
@@ -103,4 +103,4 @@ Founders see their company name, the date they applied, the questions sent to th
 
 ## Isolation between networks
 
-Every query is scoped by `network_id`, taken from the signed-in user's session, never from the URL or request body. The planned `auth_users`, `auth_accounts`, and `auth_verifications` tables are the only ones without a `network_id`; only the auth module reads them. On unauthenticated routes (`/login`, `/apply`), the server resolves `network_id` from the request `Host`/subdomain (falling back to the single default network in single-network deployments or `localhost:3000`). Automated tests check that a user of one network can't read another network's deal, document, vote or report.
+Every query is scoped by `network_id`, taken from the signed-in user's session, never from the URL or request body. The `auth_users`, `auth_accounts`, and `auth_verifications` tables are the only ones without a `network_id`; only the auth module reads them. On unauthenticated routes (`/login`, `/apply`), the server resolves `network_id` from the request `Host`/subdomain (falling back to the single default network in single-network deployments or `localhost:3000`). Automated tests check that a user of one network can't read another network's deal, document, vote or report.

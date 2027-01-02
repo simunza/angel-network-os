@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
+import { signOutAction } from "@/app/login/actions";
 import { db } from "@/db";
 import { networkSettings } from "@/db/schema";
 import type { AuthenticatedSession } from "@/lib/auth/session";
@@ -105,7 +106,7 @@ export async function AppShell({
               </Link>
             ) : null}
 
-            <form action="/api/auth/logout" method="POST">
+            <form action={signOutAction}>
               <button
                 type="submit"
                 className={cn(

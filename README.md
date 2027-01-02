@@ -19,7 +19,7 @@ See [docs/mvp-scope.md](docs/mvp-scope.md) for what the first release includes.
 
 ## Stack
 
-Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL with Drizzle ORM, shadcn/ui *(planned)*, magic-link login (moving to Better Auth), S3-compatible storage (Cloudflare R2 by default), Resend for email, and Docker Compose for deployment.
+Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL with Drizzle ORM, shadcn/ui, magic-link login (Better Auth), S3-compatible storage (Cloudflare R2 by default), Resend for email, and Docker Compose for deployment.
 
 ## Local development
 

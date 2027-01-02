@@ -56,8 +56,13 @@ Several Better Auth defaults are weaker than this project's rules, so set them e
 | Magic link token storage | Plain text | Hashed |
 | Sign-up through a magic link | On | Off |
 | Session lifetime | Renewed with use | 30 days, not renewed |
-| Rate limit storage | Memory | Database, with limits by IP address and by email |
-| Allowed hosts and redirect origins | Derived from configuration | The network's own addresses, listed explicitly |
+| Rate limit storage | Memory | Keep the existing in-memory limits by IP address and by email (revisit before running multiple app instances) |
+| Public auth route & redirect origins | Mounted `/api/auth` route | No `/api/auth` route at all — server actions call Better Auth directly, and no redirect address is passed to Better Auth |
+
+Additional implementation notes:
+
+- `auth_users.name` stays empty: names belong to each network's own `users` records.
+- `sessions` stores no IP address or browser details (`ip_address` and `user_agent` stay null); the audit log already records the IP address.
 
 Better Auth stores the session token itself, where the custom code stored a hash. The cookie is signed with the server secret, so a copy of the database isn't enough to sign in. Don't add the bearer plugin, which accepts tokens outside the cookie, without revisiting this.
 

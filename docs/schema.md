@@ -9,7 +9,7 @@ PostgreSQL, defined with Drizzle ORM. This document is the design; the Drizzle s
 - Every table has `created_at`; tables whose rows change also have `updated_at`. Both are `timestamptz`.
 - Money is stored as `numeric(14,2)` with a separate `currency` column (`char(3)`, ISO 4217). Amounts in different currencies are never added together; totals are shown per currency.
 - Lists that a network configures (sectors, stages, instruments) are stored as text and checked against `network_settings` in the application, not as database enums.
-- Auth tables (`sessions`, `verification_tokens`) use custom Drizzle tables (listed below) so `(network_id, email)` uniqueness and immediate session revocation work natively.
+- Auth identity tables (`auth_users`, `auth_accounts`, `auth_verifications`) are owned by Better Auth and have no `network_id`; only `src/lib/auth/` queries them. `sessions` keeps `network_id` and references `(users.network_id, users.auth_user_id)` so a session belongs to one network membership.
 
 ## Diagram
 
@@ -100,26 +100,52 @@ People who can sign in. Applying doesn't create a user. A founder becomes one wh
 
 ### sessions
 
+One row per session, owned by Better Auth. Each session belongs to one network membership via a composite foreign key on `(network_id, auth_user_id)` → `users (network_id, auth_user_id)` (`ON DELETE CASCADE`).
+
 | Column | Type | Notes |
 | :--- | :--- | :--- |
 | id | uuid | |
 | network_id | uuid | |
-| user_id | uuid → users | |
-| token_hash | text, unique | SHA-256 hash of session token |
-| expires_at | timestamptz | 30-day TTL |
+| auth_user_id | uuid | Composite FK with `network_id` → `users` |
+| token | text, unique | Stored as-is and protected by the signed session cookie |
+| expires_at | timestamptz | 30-day TTL, not renewed |
+| ip_address | text, nullable | Kept null; IP addresses are recorded in `audit_logs` |
+| user_agent | text, nullable | Kept null |
 | created_at | timestamptz | |
+| updated_at | timestamptz | |
 
-### verification_tokens
+### auth_accounts
+
+Required by Better Auth; stays empty for magic-link sign-in. No `network_id`; only `src/lib/auth/` reads it.
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
 | id | uuid | |
-| network_id | uuid | |
-| user_id | uuid → users | |
-| token_hash | text, unique | SHA-256 hash of single-use magic-link token |
+| user_id | uuid → auth_users | `ON DELETE CASCADE` |
+| account_id | text | |
+| provider_id | text | |
+| access_token | text, nullable | |
+| refresh_token | text, nullable | |
+| id_token | text, nullable | |
+| access_token_expires_at | timestamptz, nullable | |
+| refresh_token_expires_at | timestamptz, nullable | |
+| scope | text, nullable | |
+| password | text, nullable | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
+
+### auth_verifications
+
+Pending single-use sign-in links, owned by Better Auth and deleted when redeemed. Indexed on `identifier`. No `network_id`; only `src/lib/auth/` reads it.
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| identifier | text | Hashed magic-link token |
+| value | text | |
 | expires_at | timestamptz | 15-minute TTL |
-| used_at | timestamptz, nullable | Set atomically on consumption |
 | created_at | timestamptz | |
+| updated_at | timestamptz | |
 
 ### committees
 
@@ -410,10 +436,7 @@ These changes aren't in the Drizzle schema yet. See the [design](superpowers/spe
 
 | Table | Change |
 | :--- | :--- |
-| auth_accounts | New. Required by Better Auth. No `network_id`. |
-| auth_verifications | New. Replaces `verification_tokens`. No `network_id`. |
 | users | Add `founder` to the role enum. |
-| sessions | Use Better Auth's columns and keep `network_id`. |
 
 ### application_questions
 

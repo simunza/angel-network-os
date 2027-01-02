@@ -14,7 +14,7 @@ export async function sendMagicLinkEmail(
 ): Promise<SendEmailResult> {
   const subject = `Sign in to ${params.networkName}`;
   const text = [
-    `Use this link to sign in to ${params.networkName}:`,
+    `Open this link and press "Sign in" to sign in to ${params.networkName}:`,
     "",
     params.signInUrl,
     "",
