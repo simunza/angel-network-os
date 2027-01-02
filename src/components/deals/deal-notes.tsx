@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef } from "react";
-import { addNoteAction, type ActionResult } from "@/app/deals/actions";
+import { useId, useState, useTransition, type FormEvent } from "react";
+import { addNoteAction } from "@/app/deals/actions";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,22 +34,28 @@ export function DealNotes({
   labels,
 }: DealNotesProps) {
   const textareaId = useId();
-  const formRef = useRef<HTMLFormElement>(null);
-  const [state, formAction, isPending] = useActionState<ActionResult | null, FormData>(
-    addNoteAction,
-    null
-  );
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
-  useEffect(() => {
-    if (state?.ok) {
-      formRef.current?.reset();
-    }
-  }, [state]);
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await addNoteAction(null, formData);
+      if (result.ok) {
+        setBody("");
+        setError(null);
+      } else {
+        setError(result.error ?? null);
+      }
+    });
+  }
 
   return (
     <div className="flex flex-col gap-5">
       {canAddNote ? (
-        <form ref={formRef} action={formAction} className="flex flex-col gap-2.5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
           <input type="hidden" name="dealId" value={dealId} />
           <label htmlFor={textareaId} className="visually-hidden">
             {labels.placeholder}
@@ -60,6 +66,8 @@ export function DealNotes({
             rows={3}
             maxLength={5000}
             required
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
             placeholder={labels.placeholder}
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
@@ -76,9 +84,9 @@ export function DealNotes({
               {isPending ? labels.submitting : labels.submit}
             </button>
           </div>
-          {state?.error ? (
+          {error ? (
             <p role="alert" className="text-xs font-medium text-destructive">
-              {state.error}
+              {error}
             </p>
           ) : null}
         </form>

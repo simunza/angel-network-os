@@ -131,6 +131,7 @@ async function DealsInboxContent({
     confirm: t("deals.actions.moveConfirm"),
     moving: t("deals.actions.moveMoving"),
     cancel: t("deals.actions.moveCancel"),
+    refresh: t("deals.actions.moveRefresh"),
   };
 
   return (

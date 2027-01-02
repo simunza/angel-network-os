@@ -22,6 +22,7 @@ import { ForbiddenError } from "@/lib/permissions";
 import {
   addNoteAction,
   assignDealAction,
+  moveDealAction,
 } from "@/app/deals/actions";
 import {
   createTestDeal,
@@ -186,12 +187,22 @@ describe("deal actions (assign, notes, move/reject, timeline)", () => {
     });
     expect(created.folderId).toBe(world.committeeFolder.id);
 
-    // Ordinary member & portfolio cannot add notes
+    // Ordinary member & portfolio cannot see this deal, so addNote answers not_found (doesn't reveal existence)
     await expect(
       addNote(member, { dealId: deal.id, body: "Not allowed" })
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    ).rejects.toMatchObject({ code: "not_found" });
     await expect(
       addNote(portfolio, { dealId: deal.id, body: "Not allowed" })
+    ).rejects.toMatchObject({ code: "not_found" });
+
+    // Ordinary member CAN see a visible deal, so addNote answers ForbiddenError (not not_found)
+    const visibleDeal = await createTestDeal(
+      world.network.id,
+      world.visibleFolder.id,
+      "VisibleOnlyDeal"
+    );
+    await expect(
+      addNote(member, { dealId: visibleDeal.id, body: "Cannot add note" })
     ).rejects.toBeInstanceOf(ForbiddenError);
 
     // Move deal out of committee folder to working folder
@@ -531,6 +542,16 @@ describe("deal actions (assign, notes, move/reject, timeline)", () => {
       const assignRes = await assignDealAction(null, assignFd);
       expect(assignRes.ok).toBe(false);
 
+      // Calling moveDealAction with malformed ID returns folder error, not note error
+      const badMoveFd = new FormData();
+      badMoveFd.set("dealId", deal.id);
+      badMoveFd.set("fromFolderId", "not-a-uuid");
+      badMoveFd.set("toFolderId", "also-bad");
+      const badMoveRes = await moveDealAction(null, badMoveFd);
+      expect(badMoveRes.ok).toBe(false);
+      expect(badMoveRes.code).toBe("invalid_folder");
+      expect(badMoveRes.error).toBe("Choose a valid folder.");
+
       // Unexpected DB error containing PII/note text never reaches server log or client response
       const auditSpy = vi
         .spyOn(auditModule, "writeAuditLog")
@@ -560,5 +581,137 @@ describe("deal actions (assign, notes, move/reject, timeline)", () => {
       sessionSpy.mockRestore();
       errorSpy.mockRestore();
     }
+  });
+
+  it("normalizes CRLF line breaks to LF before counting the 5,000-character note limit", async () => {
+    const world = await createTestWorld("act-crlf");
+    const { actor: analyst } = await createTestUser(
+      world.network.id,
+      "analyst@example.org",
+      "analyst"
+    );
+    const deal = await createTestDeal(
+      world.network.id,
+      world.inbox.id,
+      "CrlfDeal"
+    );
+
+    // 4995 + "\r\n\r\n" (2 normalized chars) + "xyz" (3) = 5000 normalized chars (5002 raw chars)
+    const exact5000 = `${"a".repeat(4995)}\r\n\r\nxyz`;
+    const created = await addNote(analyst, { dealId: deal.id, body: exact5000 });
+
+    const [saved] = await db
+      .select({ body: notes.body })
+      .from(notes)
+      .where(eq(notes.id, created.noteId));
+    expect(saved.body).toHaveLength(5000);
+    expect(saved.body).not.toContain("\r");
+
+    // 5001 normalized chars is refused
+    const tooLong = `${"a".repeat(4996)}\r\n\r\nxyz`;
+    await expect(
+      addNote(analyst, { dealId: deal.id, body: tooLong })
+    ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("scopes listDealTimeline and listDealNotes strictly by network_id and deal_id", async () => {
+    const worldA = await createTestWorld("act-scope-a");
+    const worldB = await createTestWorld("act-scope-b");
+
+    const { actor: adminA } = await createTestUser(
+      worldA.network.id,
+      "admin-a@example.org",
+      "admin"
+    );
+
+    const dealA1 = await createTestDeal(
+      worldA.network.id,
+      worldA.inbox.id,
+      "DealA1"
+    );
+    const dealA2 = await createTestDeal(
+      worldA.network.id,
+      worldA.inbox.id,
+      "DealA2"
+    );
+
+    // Same deal ID (dealA1.id) rows inserted under worldB's networkId must NOT leak into worldA's timeline
+    await db.insert(auditLogs).values({
+      networkId: worldB.network.id,
+      actorId: null,
+      action: "deal.submitted",
+      entityType: "deal",
+      entityId: dealA1.id,
+      metadata: {},
+    });
+    await db.insert(messages).values({
+      networkId: worldB.network.id,
+      dealId: dealA1.id,
+      templateKey: "application_received",
+      toEmail: "foreign@example.org",
+      subject: "FOREIGN_NETWORK_EMAIL",
+      body: "Body",
+      sentBy: null,
+      status: "sent",
+    });
+
+    // Separate audit, message, and note on dealA2 in the same network must NOT leak into dealA1
+    await db.insert(auditLogs).values({
+      networkId: worldA.network.id,
+      actorId: null,
+      action: "deal.moved",
+      entityType: "deal",
+      entityId: dealA2.id,
+      metadata: {
+        fromFolderName: "Inbox",
+        toFolderName: "DEAL_A2_FOLDER",
+      },
+    });
+    await db.insert(messages).values({
+      networkId: worldA.network.id,
+      dealId: dealA2.id,
+      templateKey: "application_received",
+      toEmail: "deala2@example.org",
+      subject: "DEAL_A2_EMAIL",
+      body: "Body",
+      sentBy: null,
+      status: "sent",
+    });
+
+    // Own entries on dealA1
+    await db.insert(messages).values({
+      networkId: worldA.network.id,
+      dealId: dealA1.id,
+      templateKey: "application_received",
+      toEmail: "deala1@example.org",
+      subject: "DEAL_A1_EMAIL",
+      body: "Body",
+      sentBy: null,
+      status: "sent",
+    });
+
+    await addNote(adminA, { dealId: dealA1.id, body: "NOTE_ON_DEAL_A1" });
+    await addNote(adminA, { dealId: dealA2.id, body: "NOTE_ON_DEAL_A2" });
+
+    // Timeline for dealA1: ONLY DEAL_A1_EMAIL (no worldB audit/message, no dealA2 audit/message)
+    const timelineA1 = await listDealTimeline(adminA, dealA1.id);
+    expect(timelineA1).toHaveLength(1);
+    expect(timelineA1[0].kind).toBe("email");
+    if (timelineA1[0].kind === "email") {
+      expect(timelineA1[0].subject).toBe("DEAL_A1_EMAIL");
+    }
+
+    // Timeline for dealA2: ONLY dealA2's moved + email entries
+    const timelineA2 = await listDealTimeline(adminA, dealA2.id);
+    expect(timelineA2).toHaveLength(2);
+    expect(timelineA2.map((e) => e.kind).sort()).toEqual(["email", "moved"]);
+
+    // Notes for dealA1 and dealA2 never cross over
+    const accessA1 = await loadDealAccess(worldA.network.id, dealA1.id);
+    const accessA2 = await loadDealAccess(worldA.network.id, dealA2.id);
+    const notesA1 = await listDealNotes(adminA, dealA1.id, accessA1!.resource);
+    const notesA2 = await listDealNotes(adminA, dealA2.id, accessA2!.resource);
+    expect(notesA1.map((n) => n.body)).toEqual(["NOTE_ON_DEAL_A1"]);
+    expect(notesA2.map((n) => n.body)).toEqual(["NOTE_ON_DEAL_A2"]);
   });
 });

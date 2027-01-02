@@ -14,6 +14,7 @@ import { ForbiddenError } from "@/lib/permissions";
 
 export interface ActionResult {
   ok: boolean;
+  code?: DealActionErrorCode;
   error?: string;
   message?: string;
 }
@@ -46,7 +47,7 @@ function handleActionFailure(err: unknown, actionName: string): ActionResult {
     return { ok: false, error: t("deals.actions.forbidden") };
   }
   if (err instanceof DealActionError) {
-    return { ok: false, error: mapActionError(err.code) };
+    return { ok: false, code: err.code, error: mapActionError(err.code) };
   }
   // Never log raw error messages, database details, note bodies, or emails.
   console.error(

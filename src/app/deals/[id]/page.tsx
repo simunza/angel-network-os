@@ -14,6 +14,7 @@ import { getDeal } from "@/lib/deals/detail";
 import {
   formatDealAsk,
   formatDealDate,
+  formatDealDateTime,
   formatFileSize,
 } from "@/lib/deals/format";
 import { t } from "@/lib/i18n";
@@ -62,6 +63,7 @@ async function DealDetailContent({
     confirm: t("deals.actions.moveConfirm"),
     moving: t("deals.actions.moveMoving"),
     cancel: t("deals.actions.moveCancel"),
+    refresh: t("deals.actions.moveRefresh"),
   };
 
   const location = [deal.city?.trim(), deal.country.trim()]
@@ -324,7 +326,7 @@ async function DealDetailContent({
                   body: n.body,
                   authorName: n.authorName,
                   folderName: n.folderName,
-                  dateLabel: formatDealDate(n.createdAt, networkSettings.timeZone),
+                  dateLabel: formatDealDateTime(n.createdAt, networkSettings.timeZone),
                 }))}
                 labels={{
                   visibility: t("deals.actions.notesVisibility"),
@@ -397,7 +399,7 @@ async function DealDetailContent({
                         </div>
                       </div>
                       <time className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {formatDealDate(entry.occurredAt, networkSettings.timeZone)}
+                        {formatDealDateTime(entry.occurredAt, networkSettings.timeZone)}
                       </time>
                     </li>
                   ))}

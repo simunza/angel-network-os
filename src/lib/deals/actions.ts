@@ -125,7 +125,7 @@ export async function addNote(
 
   const networkId = actor.networkId;
   const access = await loadDealAccess(networkId, input.dealId);
-  if (!access) {
+  if (!access || !can(actor, "deal.view", access.resource)) {
     throw new DealActionError("not_found", "Deal not found");
   }
   if (!can(actor, "deal.note_add", access.resource)) {
@@ -134,7 +134,7 @@ export async function addNote(
 
   const trimmed =
     typeof input.body === "string"
-      ? input.body.replace(/\u0000/g, "").trim()
+      ? input.body.replace(/\r\n?/g, "\n").replace(/\u0000/g, "").trim()
       : "";
   if (trimmed.length < 1 || trimmed.length > 5000) {
     throw new DealActionError(
@@ -199,7 +199,7 @@ export async function moveDeal(
     !uuidSchema.safeParse(input.fromFolderId).success ||
     !uuidSchema.safeParse(input.toFolderId).success
   ) {
-    throw new DealActionError("invalid_input", "Invalid move parameters");
+    throw new DealActionError("invalid_folder", "Invalid move parameters");
   }
 
   if (input.fromFolderId === input.toFolderId) {

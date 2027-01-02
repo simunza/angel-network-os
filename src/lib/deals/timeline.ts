@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, folders, messages, notes, users } from "@/db/schema";
+import { t } from "@/lib/i18n";
 import { can, type Actor, type PermissionResource } from "@/lib/permissions";
 
 export interface DealNoteItem {
@@ -164,14 +165,14 @@ export async function listDealTimeline(
       entries.push({
         id: `audit-${row.id}`,
         kind: "submitted",
-        actorLabel: "Founder",
+        actorLabel: t("deals.actions.actorFounder"),
         occurredAt: row.createdAt,
       });
     } else if (row.action === "deal.moved") {
       entries.push({
         id: `audit-${row.id}`,
         kind: "moved",
-        actorLabel: row.actorName ?? "Staff",
+        actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
         fromFolderName:
           typeof row.metadata?.fromFolderName === "string"
             ? row.metadata.fromFolderName
@@ -194,7 +195,7 @@ export async function listDealTimeline(
       entries.push({
         id: `audit-${row.id}`,
         kind: "assigned",
-        actorLabel: row.actorName ?? "Staff",
+        actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
         newAssigneeName: nextId ? (assigneeNameById.get(nextId) ?? null) : null,
         occurredAt: row.createdAt,
       });
@@ -205,7 +206,7 @@ export async function listDealTimeline(
     entries.push({
       id: `msg-${msg.id}`,
       kind: "email",
-      actorLabel: msg.senderName ?? "Automatic",
+      actorLabel: msg.senderName ?? t("deals.actions.actorAutomatic"),
       subject: msg.subject,
       status: msg.status,
       occurredAt: msg.sentAt ?? msg.createdAt,

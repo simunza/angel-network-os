@@ -1,7 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { moveDealAction, type ActionResult } from "@/app/deals/actions";
+import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { moveDealAction } from "@/app/deals/actions";
+import type { DealActionErrorCode } from "@/lib/deals/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +32,7 @@ export interface MoveDealDialogProps {
     confirm: string;
     moving: string;
     cancel: string;
+    refresh: string;
   };
 }
 
@@ -45,6 +48,7 @@ export function MoveDealDialog({
   buttonSize = "default",
   labels,
 }: MoveDealDialogProps) {
+  const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const folderSelectId = useId();
@@ -52,30 +56,46 @@ export function MoveDealDialog({
 
   const [selectedFolderId, setSelectedFolderId] = useState("");
   const [selectedReason, setSelectedReason] = useState("");
-  const [state, formAction, isPending] = useActionState<ActionResult | null, FormData>(
-    moveDealAction,
-    null
-  );
+  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<DealActionErrorCode | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const targetFolders = folders.filter((f) => f.id !== currentFolderId);
   const selectedFolder = targetFolders.find((f) => f.id === selectedFolderId) ?? null;
   const isRejectedTarget = selectedFolder?.type === "rejected";
   const showsMembersWarning = Boolean(selectedFolder?.visibleToMembers);
 
-  useEffect(() => {
-    if (state?.ok) {
-      dialogRef.current?.close();
-    }
-  }, [state]);
-
   function openDialog() {
     setSelectedFolderId("");
     setSelectedReason("");
+    setError(null);
+    setErrorCode(null);
     dialogRef.current?.showModal();
   }
 
   function closeDialog() {
     dialogRef.current?.close();
+  }
+
+  function handleRefresh() {
+    closeDialog();
+    router.refresh();
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await moveDealAction(null, formData);
+      if (result.ok) {
+        setError(null);
+        setErrorCode(null);
+        dialogRef.current?.close();
+      } else {
+        setError(result.error ?? null);
+        setErrorCode(result.code ?? null);
+      }
+    });
   }
 
   const submitDisabled =
@@ -106,7 +126,7 @@ export function MoveDealDialog({
           {labels.title.replace("{company}", companyName)}
         </h1>
 
-        <form action={formAction} className="mt-4 flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
           <input type="hidden" name="dealId" value={dealId} />
           <input type="hidden" name="fromFolderId" value={currentFolderId} />
 
@@ -124,6 +144,8 @@ export function MoveDealDialog({
               onChange={(e) => {
                 setSelectedFolderId(e.target.value);
                 setSelectedReason("");
+                setError(null);
+                setErrorCode(null);
               }}
               required
               autoFocus
@@ -150,7 +172,11 @@ export function MoveDealDialog({
                 id={reasonSelectId}
                 name="rejectionReason"
                 value={selectedReason}
-                onChange={(e) => setSelectedReason(e.target.value)}
+                onChange={(e) => {
+                  setSelectedReason(e.target.value);
+                  setError(null);
+                  setErrorCode(null);
+                }}
                 required
                 className={selectClassName}
               >
@@ -173,10 +199,25 @@ export function MoveDealDialog({
             </p>
           ) : null}
 
-          {state?.error ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              {state.error}
-            </p>
+          {error ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
+            >
+              <p className="font-medium text-destructive">{error}</p>
+              {errorCode === "conflict" ? (
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "h-8 cursor-pointer px-3"
+                  )}
+                >
+                  {labels.refresh}
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
           <div className="flex items-center justify-end gap-2 pt-2">
