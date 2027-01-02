@@ -25,6 +25,7 @@ export interface DealListFolder {
   name: string;
   type: "inbox" | "working" | "committee" | "invested" | "rejected" | "on_hold";
   position: number;
+  visibleToMembers: boolean;
   count: number;
 }
 
@@ -73,6 +74,7 @@ export interface DealListResult {
     stages: string[];
     currencies: string[];
     assignees: Array<{ id: string; name: string }>;
+    rejectionReasons: string[];
   };
   networkSettings: {
     timeZone: string;
@@ -120,6 +122,7 @@ export async function listDeals(
         name: folders.name,
         type: folders.type,
         position: folders.position,
+        visibleToMembers: folders.visibleToMembers,
       })
       .from(folders)
       .where(eq(folders.networkId, networkId))
@@ -313,6 +316,7 @@ export async function listDeals(
       stages: settings.deals.stages,
       currencies: settings.deals.currencies,
       assignees: assigneeRows,
+      rejectionReasons: settings.deals.rejectionReasons,
     },
     networkSettings: {
       timeZone: settings.identity.timeZone,

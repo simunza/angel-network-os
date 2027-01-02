@@ -1,8 +1,14 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { deals, documents, folders, networkSettings, users } from "@/db/schema";
 import { loadDealAccess } from "@/lib/deals/access";
+import {
+  listDealNotes,
+  listDealTimeline,
+  type DealNoteItem,
+  type DealTimelineEntry,
+} from "@/lib/deals/timeline";
 import {
   can,
   canSeeFounderContact,
@@ -50,9 +56,28 @@ export interface StaffDealDetail extends DealDetailBase {
 
 export type DealDetail = DealDetailBase | StaffDealDetail;
 
+export interface DealMoveFolderOption {
+  id: string;
+  name: string;
+  type: "inbox" | "working" | "committee" | "invested" | "rejected" | "on_hold";
+  visibleToMembers: boolean;
+}
+
 export interface DealDetailResult {
   deal: DealDetail;
   documents: DealDocumentSummary[];
+  notes: DealNoteItem[];
+  timeline: DealTimelineEntry[];
+  permissions: {
+    canAssign: boolean;
+    canMove: boolean;
+    canReadNotes: boolean;
+    canAddNote: boolean;
+    canReadTimeline: boolean;
+  };
+  assignees: Array<{ id: string; name: string }>;
+  moveFolders: DealMoveFolderOption[];
+  rejectionReasons: string[];
   networkSettings: {
     timeZone: string;
     brandColour: string;
@@ -74,8 +99,21 @@ export async function getDeal(
   }
 
   const showStaffFields = canSeeFounderContact(actor, networkId);
+  const canAssign = can(actor, "deal.assign_analyst", { networkId });
+  const canMove = can(actor, "deal.move", { networkId });
+  const canReadNotes = can(actor, "deal.note", access.resource);
+  const canAddNote = can(actor, "deal.note_add", access.resource);
+  const canReadTimeline = can(actor, "deal.timeline_read", { networkId });
 
-  const [dealRow, docRows, settingsRow] = await Promise.all([
+  const [
+    dealRow,
+    docRows,
+    settingsRow,
+    dealNotes,
+    timeline,
+    assigneeRows,
+    folderRows,
+  ] = await Promise.all([
     showStaffFields
       ? db
           .select({
@@ -165,6 +203,33 @@ export async function getDeal(
       .from(networkSettings)
       .where(eq(networkSettings.networkId, networkId))
       .limit(1),
+    listDealNotes(actor, dealId, access.resource),
+    listDealTimeline(actor, dealId),
+    canAssign
+      ? db
+          .select({ id: users.id, name: users.name })
+          .from(users)
+          .where(
+            and(
+              eq(users.networkId, networkId),
+              inArray(users.role, ["admin", "analyst"]),
+              ne(users.status, "disabled")
+            )
+          )
+          .orderBy(asc(users.name))
+      : Promise.resolve([]),
+    canMove
+      ? db
+          .select({
+            id: folders.id,
+            name: folders.name,
+            type: folders.type,
+            visibleToMembers: folders.visibleToMembers,
+          })
+          .from(folders)
+          .where(eq(folders.networkId, networkId))
+          .orderBy(asc(folders.position), asc(folders.createdAt))
+      : Promise.resolve([]),
   ]);
 
   const deal = dealRow[0];
@@ -184,6 +249,18 @@ export async function getDeal(
   return {
     deal,
     documents: allowedDocuments,
+    notes: dealNotes,
+    timeline,
+    permissions: {
+      canAssign,
+      canMove,
+      canReadNotes,
+      canAddNote,
+      canReadTimeline,
+    },
+    assignees: assigneeRows,
+    moveFolders: folderRows,
+    rejectionReasons: canMove ? settings.deals.rejectionReasons : [],
     networkSettings: {
       timeZone: settings.identity.timeZone,
       brandColour: settings.identity.brandColour,

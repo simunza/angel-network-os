@@ -128,6 +128,29 @@ describe("RBAC permissions", () => {
     expect(canSeeFounderContact(admin, NET_A)).toBe(true);
     expect(canSeeFounderContact(analyst, NET_A)).toBe(true);
     expect(canSeeFounderContact(committeeMember, NET_A)).toBe(false);
+
+    // Notes: read vs add (historical committee access is read-only)
+    expect(can(admin, "deal.note_add", historicalDeal)).toBe(true);
+    expect(can(analyst, "deal.note_add", historicalDeal)).toBe(true);
+    expect(can(committeeMember, "deal.note", pipelineDeal)).toBe(true);
+    expect(can(committeeMember, "deal.note_add", pipelineDeal)).toBe(true);
+    expect(can(committeeMember, "deal.note", historicalDeal)).toBe(true);
+    expect(can(committeeMember, "deal.note_add", historicalDeal)).toBe(false);
+    expect(can(regularMember, "deal.note", visibleDeal)).toBe(false);
+    expect(can(regularMember, "deal.note_add", visibleDeal)).toBe(false);
+
+    // Timeline: staff only
+    expect(can(admin, "deal.timeline_read", { networkId: NET_A })).toBe(true);
+    expect(can(analyst, "deal.timeline_read", { networkId: NET_A })).toBe(true);
+    expect(can(committeeMember, "deal.timeline_read", { networkId: NET_A })).toBe(
+      false
+    );
+    expect(can(regularMember, "deal.timeline_read", { networkId: NET_A })).toBe(
+      false
+    );
+    expect(can(portfolioUser, "deal.timeline_read", { networkId: NET_A })).toBe(
+      false
+    );
   });
 
   it("enforces voting, conflict, individual vote secrecy, and template restrictions", () => {
