@@ -439,6 +439,7 @@ async function DealDetailContent({
                   cancelDialogBody: t("reviews.cancelDialogBody"),
                   cancelDialogConfirm: t("reviews.cancelDialogConfirm"),
                   dialogCancel: t("reviews.dialogCancel"),
+                  formCancel: t("reviews.formCancel"),
                   recordOutcomeHeading: t("reviews.recordOutcomeHeading"),
                   recordOutcomeLabel: t("reviews.recordOutcomeLabel"),
                   recordOutcomeNoteLabel: t("reviews.recordOutcomeNoteLabel"),

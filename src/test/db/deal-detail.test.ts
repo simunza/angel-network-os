@@ -308,5 +308,14 @@ describe("getDeal isolation, permissions, document filtering and PII omission", 
     const afterMove = await getDeal(admin, deal.id);
     expect(afterMove).not.toBeNull();
     expect(afterMove!.stageDecisionSuggestion).toBeNull();
+
+    // Coming back to the stage doesn't bring the old decision's suggestion back
+    await moveDeal(admin, {
+      dealId: deal.id,
+      fromFolderId: world.workingFolder.id,
+      toFolderId: world.committeeFolder.id,
+    });
+    const afterReturn = await getDeal(admin, deal.id);
+    expect(afterReturn!.stageDecisionSuggestion).toBeNull();
   });
 });

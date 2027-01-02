@@ -62,6 +62,7 @@ export interface DealReviewsLabels {
   cancelDialogBody: string;
   cancelDialogConfirm: string;
   dialogCancel: string;
+  formCancel: string;
   recordOutcomeHeading: string;
   recordOutcomeLabel: string;
   recordOutcomeNoteLabel: string;
@@ -282,9 +283,8 @@ function ConflictSection({
   const router = useRouter();
   const detailsId = useId();
   const [editing, setEditing] = useState(review.own.hasConflict === null);
-  const [choice, setChoice] = useState<"no" | "yes">(
-    review.own.hasConflict === true ? "yes" : "no"
-  );
+  // Nothing is preselected: the answer is a declaration, so people must choose it.
+  const [choice, setChoice] = useState<"no" | "yes" | "">("");
   const [details, setDetails] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -292,6 +292,7 @@ function ConflictSection({
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    if (!choice) return;
     const hasConflict = choice === "yes";
     startTransition(async () => {
       try {
@@ -353,6 +354,7 @@ function ConflictSection({
                   type="radio"
                   name={`conflict-${review.id}`}
                   value="no"
+                  required
                   checked={choice === "no"}
                   onChange={() => setChoice("no")}
                   className="size-4 accent-[var(--primary)]"
@@ -364,6 +366,7 @@ function ConflictSection({
                   type="radio"
                   name={`conflict-${review.id}`}
                   value="yes"
+                  required
                   checked={choice === "yes"}
                   onChange={() => setChoice("yes")}
                   className="size-4 accent-[var(--primary)]"
@@ -425,7 +428,7 @@ function ConflictSection({
                   "min-h-10 cursor-pointer px-3"
                 )}
               >
-                {labels.dialogCancel}
+                {labels.formCancel}
               </button>
             ) : null}
             <button

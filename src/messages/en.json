@@ -235,6 +235,7 @@
     "cancelDialogBody": "Use this if the vote was opened by mistake. Any votes already cast will stay hidden and won't count.",
     "cancelDialogConfirm": "Cancel the vote",
     "dialogCancel": "Keep open",
+    "formCancel": "Cancel",
     "recordOutcomeHeading": "Record the outcome",
     "recordOutcomeLabel": "Outcome",
     "recordOutcomeNoteLabel": "Decision note (optional)",
