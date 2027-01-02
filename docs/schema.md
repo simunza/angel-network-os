@@ -66,6 +66,20 @@ One row per network. See [settings.md](settings.md) for what each value means.
 | updated_at | timestamptz | |
 | updated_by | uuid → users | |
 
+### auth_users
+
+One row per email address, shared across networks. Only `src/lib/auth/` reads it.
+
+| Column | Type | Notes |
+| :--- | :--- | :--- |
+| id | uuid | |
+| email | text, unique | Stored lower-case |
+| name | text | Required by Better Auth; stays empty (names belong to a network) |
+| email_verified | boolean | Default `false` |
+| image | text, nullable | |
+| created_at | timestamptz | |
+| updated_at | timestamptz | |
+
 ### users
 
 People who can sign in. Applying doesn't create a user. A founder becomes one when the first clarification is sent to them *(planned)*.
@@ -74,6 +88,7 @@ People who can sign in. Applying doesn't create a user. A founder becomes one wh
 | :--- | :--- | :--- |
 | id | uuid | |
 | network_id | uuid | |
+| auth_user_id | uuid → auth_users | Unique with `network_id`; `ON DELETE RESTRICT` |
 | email | text | Unique per network, stored lower-case |
 | name | text | |
 | role | enum: `admin`, `analyst`, `member`, `portfolio_company` | Committee seats are in `committee_members` |
@@ -395,10 +410,9 @@ These changes aren't in the Drizzle schema yet. See the [design](superpowers/spe
 
 | Table | Change |
 | :--- | :--- |
-| auth_users | New. One row per email address, owned by Better Auth. No `network_id`. |
 | auth_accounts | New. Required by Better Auth. No `network_id`. |
 | auth_verifications | New. Replaces `verification_tokens`. No `network_id`. |
-| users | Add `auth_user_id` (uuid → auth_users), unique with `network_id`. Add `founder` to the role enum. |
+| users | Add `founder` to the role enum. |
 | sessions | Use Better Auth's columns and keep `network_id`. |
 
 ### application_questions

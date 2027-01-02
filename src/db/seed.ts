@@ -1,6 +1,7 @@
 import { and, eq, like } from "drizzle-orm";
 import { db, getSql } from "./index";
 import { putPrivateObject } from "../lib/storage/s3";
+import { ensureAuthUser } from "../lib/auth/people";
 import { buildDemoPdf } from "./demo-pdf";
 import {
   auditLogs,
@@ -124,10 +125,12 @@ async function main(): Promise<void> {
 
     const userByEmail = new Map<string, string>();
     for (const u of userSpecs) {
+      const authUserId = await ensureAuthUser(tx, u.email);
       const [row] = await tx
         .insert(users)
         .values({
           networkId: network.id,
+          authUserId,
           email: u.email,
           name: u.name,
           role: u.role,
