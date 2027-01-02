@@ -9,12 +9,38 @@ import {
   moveDeal,
   type DealActionErrorCode,
 } from "@/lib/deals/actions";
+import {
+  DEAL_EMAIL_TEMPLATES,
+  DealEmailError,
+  prepareDealEmail,
+  sendDealEmail,
+  type DealEmailErrorCode,
+  type DealEmailTemplateKey,
+} from "@/lib/deals/email";
 import { t } from "@/lib/i18n";
-import { ForbiddenError } from "@/lib/permissions";
+import { can, ForbiddenError } from "@/lib/permissions";
 
 export interface ActionResult {
   ok: boolean;
   code?: DealActionErrorCode;
+  error?: string;
+  message?: string;
+  stageEmailTemplate?: DealEmailTemplateKey | null;
+}
+
+export interface PrepareEmailActionResult {
+  ok: boolean;
+  error?: string;
+  toEmail?: string;
+  templateKey?: DealEmailTemplateKey;
+  subject?: string;
+  body?: string;
+}
+
+export interface SendEmailActionResult {
+  ok: boolean;
+  delivered?: boolean;
+  status?: "queued" | "sent" | "failed";
   error?: string;
   message?: string;
 }
@@ -116,7 +142,7 @@ export async function moveDealAction(
   const rawReason = String(formData.get("rejectionReason") ?? "").trim();
 
   try {
-    await moveDeal(session.actor, {
+    const moved = await moveDeal(session.actor, {
       dealId,
       fromFolderId,
       toFolderId,
@@ -124,8 +150,145 @@ export async function moveDealAction(
     });
     revalidatePath("/deals");
     revalidatePath(`/deals/${dealId}`);
-    return { ok: true };
+
+    let stageEmailTemplate: DealEmailTemplateKey | null = null;
+    if (
+      moved.stageEmailTemplate &&
+      (DEAL_EMAIL_TEMPLATES as readonly string[]).includes(
+        moved.stageEmailTemplate
+      )
+    ) {
+      const candidate = moved.stageEmailTemplate as DealEmailTemplateKey;
+      if (
+        can(session.actor, "deal.email", {
+          networkId: session.network.id,
+          templateKey: candidate,
+        })
+      ) {
+        stageEmailTemplate = candidate;
+      }
+    }
+
+    return { ok: true, stageEmailTemplate };
   } catch (err) {
     return handleActionFailure(err, "move");
+  }
+}
+
+function mapEmailError(code: DealEmailErrorCode): string {
+  switch (code) {
+    case "not_found":
+      return t("deals.actions.notFound");
+    case "invalid_template":
+      return t("deals.email.invalidTemplate");
+    case "invalid_folder_for_template":
+      return t("deals.email.invalidFolderForTemplate");
+    case "template_not_found":
+      return t("deals.email.templateNotFound");
+    case "invalid_subject":
+      return t("deals.email.invalidSubject");
+    case "invalid_body":
+      return t("deals.email.invalidBody");
+    case "unfilled_placeholder":
+      return t("deals.email.unfilledPlaceholder");
+    case "invalid_message_id":
+      return t("deals.actions.unexpectedError");
+  }
+}
+
+export async function prepareDealEmailAction(
+  dealId: string,
+  templateKey: string
+): Promise<PrepareEmailActionResult> {
+  const session = await getCurrentSession();
+  if (!session) {
+    return { ok: false, error: t("deals.actions.forbidden") };
+  }
+
+  try {
+    const prepared = await prepareDealEmail(session.actor, {
+      dealId,
+      templateKey,
+    });
+    return {
+      ok: true,
+      toEmail: prepared.toEmail,
+      templateKey: prepared.templateKey,
+      subject: prepared.subject,
+      body: prepared.body,
+    };
+  } catch (err) {
+    if (err instanceof ForbiddenError) {
+      return { ok: false, error: t("deals.actions.forbidden") };
+    }
+    if (err instanceof DealEmailError) {
+      return { ok: false, error: mapEmailError(err.code) };
+    }
+    console.error(
+      "[deals/email-prepare] failed:",
+      err instanceof Error ? err.name : "UnknownError"
+    );
+    return { ok: false, error: t("deals.actions.unexpectedError") };
+  }
+}
+
+export async function sendDealEmailAction(
+  _prevState: SendEmailActionResult | null,
+  formData: FormData
+): Promise<SendEmailActionResult> {
+  const session = await getCurrentSession();
+  if (!session) {
+    return { ok: false, error: t("deals.actions.forbidden") };
+  }
+
+  const messageId = String(formData.get("messageId") ?? "");
+  const dealId = String(formData.get("dealId") ?? "");
+  const templateKey = String(formData.get("templateKey") ?? "");
+  const subject = String(formData.get("subject") ?? "");
+  const body = String(formData.get("body") ?? "");
+
+  try {
+    const result = await sendDealEmail(session.actor, {
+      messageId,
+      dealId,
+      templateKey,
+      subject,
+      body,
+    });
+    revalidatePath(`/deals/${dealId}`);
+    if (result.status === "sent") {
+      return {
+        ok: true,
+        delivered: true,
+        status: "sent",
+        message: t("deals.email.sentSuccess"),
+      };
+    }
+    if (result.status === "queued") {
+      return {
+        ok: false,
+        delivered: false,
+        status: "queued",
+        error: t("deals.email.mayHaveBeenSent"),
+      };
+    }
+    return {
+      ok: false,
+      delivered: false,
+      status: "failed",
+      error: t("deals.email.sendFailed"),
+    };
+  } catch (err) {
+    if (err instanceof ForbiddenError) {
+      return { ok: false, error: t("deals.actions.forbidden") };
+    }
+    if (err instanceof DealEmailError) {
+      return { ok: false, error: mapEmailError(err.code) };
+    }
+    console.error(
+      "[deals/email-send] failed:",
+      err instanceof Error ? err.name : "UnknownError"
+    );
+    return { ok: false, error: t("deals.email.sendFailed") };
   }
 }

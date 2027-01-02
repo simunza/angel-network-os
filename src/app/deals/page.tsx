@@ -132,6 +132,7 @@ async function DealsInboxContent({
     moving: t("deals.actions.moveMoving"),
     cancel: t("deals.actions.moveCancel"),
     refresh: t("deals.actions.moveRefresh"),
+    connectionError: t("deals.actions.connectionError"),
   };
 
   return (

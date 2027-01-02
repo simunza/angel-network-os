@@ -21,6 +21,7 @@ export interface MoveDealDialogProps {
   folders: MoveFolderOption[];
   rejectionReasons: string[];
   buttonSize?: "sm" | "default";
+  clearEmailParamOnMove?: boolean;
   labels: {
     trigger: string;
     title: string;
@@ -33,6 +34,7 @@ export interface MoveDealDialogProps {
     moving: string;
     cancel: string;
     refresh: string;
+    connectionError: string;
   };
 }
 
@@ -46,6 +48,7 @@ export function MoveDealDialog({
   folders,
   rejectionReasons,
   buttonSize = "default",
+  clearEmailParamOnMove = false,
   labels,
 }: MoveDealDialogProps) {
   const router = useRouter();
@@ -86,14 +89,26 @@ export function MoveDealDialog({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
-      const result = await moveDealAction(null, formData);
-      if (result.ok) {
-        setError(null);
+      try {
+        const result = await moveDealAction(null, formData);
+        if (result.ok) {
+          setError(null);
+          setErrorCode(null);
+          dialogRef.current?.close();
+          if (result.stageEmailTemplate) {
+            router.push(
+              `/deals/${dealId}?email=${encodeURIComponent(result.stageEmailTemplate)}`
+            );
+          } else if (clearEmailParamOnMove) {
+            router.replace(`/deals/${dealId}`);
+          }
+        } else {
+          setError(result.error ?? null);
+          setErrorCode(result.code ?? null);
+        }
+      } catch {
+        setError(labels.connectionError);
         setErrorCode(null);
-        dialogRef.current?.close();
-      } else {
-        setError(result.error ?? null);
-        setErrorCode(result.code ?? null);
       }
     });
   }

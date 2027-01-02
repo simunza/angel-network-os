@@ -4,6 +4,10 @@ import { db } from "@/db";
 import { deals, documents, folders, networkSettings, users } from "@/db/schema";
 import { loadDealAccess } from "@/lib/deals/access";
 import {
+  getAllowedEmailTemplates,
+  type DealEmailTemplateKey,
+} from "@/lib/deals/email";
+import {
   listDealNotes,
   listDealTimeline,
   type DealNoteItem,
@@ -78,6 +82,7 @@ export interface DealDetailResult {
   assignees: Array<{ id: string; name: string }>;
   moveFolders: DealMoveFolderOption[];
   rejectionReasons: string[];
+  allowedEmailTemplates: DealEmailTemplateKey[];
   networkSettings: {
     timeZone: string;
     brandColour: string;
@@ -261,6 +266,7 @@ export async function getDeal(
     assignees: assigneeRows,
     moveFolders: folderRows,
     rejectionReasons: canMove ? settings.deals.rejectionReasons : [],
+    allowedEmailTemplates: getAllowedEmailTemplates(actor, deal.folderType),
     networkSettings: {
       timeZone: settings.identity.timeZone,
       brandColour: settings.identity.brandColour,

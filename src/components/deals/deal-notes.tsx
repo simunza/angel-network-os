@@ -24,6 +24,7 @@ interface DealNotesProps {
     submit: string;
     submitting: string;
     empty: string;
+    connectionError: string;
   };
 }
 
@@ -42,12 +43,16 @@ export function DealNotes({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
-      const result = await addNoteAction(null, formData);
-      if (result.ok) {
-        setBody("");
-        setError(null);
-      } else {
-        setError(result.error ?? null);
+      try {
+        const result = await addNoteAction(null, formData);
+        if (result.ok) {
+          setBody("");
+          setError(null);
+        } else {
+          setError(result.error ?? null);
+        }
+      } catch {
+        setError(labels.connectionError);
       }
     });
   }

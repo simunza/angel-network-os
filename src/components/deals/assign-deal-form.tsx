@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useId } from "react";
-import { assignDealAction, type ActionResult } from "@/app/deals/actions";
+import { useId, useState, useTransition, type FormEvent } from "react";
+import { assignDealAction } from "@/app/deals/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,7 @@ interface AssignDealFormProps {
     unassigned: string;
     save: string;
     saving: string;
+    connectionError: string;
   };
 }
 
@@ -24,15 +25,35 @@ export function AssignDealForm({
   labels,
 }: AssignDealFormProps) {
   const selectId = useId();
-  const [state, formAction, isPending] = useActionState<ActionResult | null, FormData>(
-    assignDealAction,
-    null
-  );
+  const [assigneeId, setAssigneeId] = useState(currentAssigneeId ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      try {
+        const result = await assignDealAction(null, formData);
+        if (result.ok) {
+          setError(null);
+          setMessage(result.message ?? null);
+        } else {
+          setError(result.error ?? null);
+          setMessage(null);
+        }
+      } catch {
+        setError(labels.connectionError);
+        setMessage(null);
+      }
+    });
+  }
 
   return (
     <form
       key={currentAssigneeId ?? "unassigned"}
-      action={formAction}
+      onSubmit={handleSubmit}
       className="flex flex-col gap-2"
     >
       <input type="hidden" name="dealId" value={dealId} />
@@ -46,7 +67,12 @@ export function AssignDealForm({
         <select
           id={selectId}
           name="assigneeId"
-          defaultValue={currentAssigneeId ?? ""}
+          value={assigneeId}
+          onChange={(e) => {
+            setAssigneeId(e.target.value);
+            setError(null);
+            setMessage(null);
+          }}
           className="h-9 min-w-44 flex-1 rounded-lg border border-input bg-background px-2.5 py-1 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <option value="">{labels.unassigned}</option>
@@ -67,14 +93,14 @@ export function AssignDealForm({
           {isPending ? labels.saving : labels.save}
         </button>
       </div>
-      {state?.error ? (
+      {error ? (
         <p role="alert" className="text-xs font-medium text-destructive">
-          {state.error}
+          {error}
         </p>
       ) : null}
-      {state?.ok && state.message ? (
+      {message ? (
         <p role="status" className="text-xs font-medium text-muted-foreground">
-          {state.message}
+          {message}
         </p>
       ) : null}
     </form>

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, FileText } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AssignDealForm } from "@/components/deals/assign-deal-form";
+import { DealEmailComposer } from "@/components/deals/deal-email-composer";
 import { DealNotes } from "@/components/deals/deal-notes";
 import { MoveDealDialog } from "@/components/deals/move-deal-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentSession } from "@/lib/auth/session";
 import { getDeal } from "@/lib/deals/detail";
+import {
+  prepareDealEmail,
+  type DealEmailTemplateKey,
+} from "@/lib/deals/email";
 import {
   formatDealAsk,
   formatDealDate,
@@ -23,10 +28,16 @@ import { cn } from "@/lib/utils";
 
 async function DealDetailContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  const rawSearch = await searchParams;
+  const rawEmailParam = Array.isArray(rawSearch.email)
+    ? rawSearch.email[0]
+    : rawSearch.email;
   const session = await getCurrentSession();
   if (!session) {
     redirect(`/login?next=${encodeURIComponent(`/deals/${id}`)}`);
@@ -46,8 +57,36 @@ async function DealDetailContent({
     assignees,
     moveFolders,
     rejectionReasons,
+    allowedEmailTemplates,
     networkSettings,
   } = result;
+
+  const initialEmailTemplate: DealEmailTemplateKey | null =
+    rawEmailParam &&
+    (allowedEmailTemplates as readonly string[]).includes(rawEmailParam)
+      ? (rawEmailParam as DealEmailTemplateKey)
+      : null;
+
+  let initialPreparedEmail: {
+    templateKey: DealEmailTemplateKey;
+    subject: string;
+    body: string;
+  } | null = null;
+  if (initialEmailTemplate) {
+    try {
+      const prepared = await prepareDealEmail(session.actor, {
+        dealId: deal.id,
+        templateKey: initialEmailTemplate,
+      });
+      initialPreparedEmail = {
+        templateKey: prepared.templateKey,
+        subject: prepared.subject,
+        body: prepared.body,
+      };
+    } catch {
+      initialPreparedEmail = null;
+    }
+  }
   const canViewPipeline = can(session.actor, "pipeline.view", {
     networkId: session.network.id,
   });
@@ -64,6 +103,7 @@ async function DealDetailContent({
     moving: t("deals.actions.moveMoving"),
     cancel: t("deals.actions.moveCancel"),
     refresh: t("deals.actions.moveRefresh"),
+    connectionError: t("deals.actions.connectionError"),
   };
 
   const location = [deal.city?.trim(), deal.country.trim()]
@@ -115,6 +155,7 @@ async function DealDetailContent({
                 currentFolderId={deal.folderId}
                 folders={moveFolders}
                 rejectionReasons={rejectionReasons}
+                clearEmailParamOnMove
                 labels={moveLabels}
               />
             ) : null}
@@ -216,6 +257,7 @@ async function DealDetailContent({
                     unassigned: t("deals.unassignedOption"),
                     save: t("deals.actions.assignSave"),
                     saving: t("deals.actions.assignSaving"),
+                    connectionError: t("deals.actions.connectionError"),
                   }}
                 />
               </div>
@@ -257,6 +299,48 @@ async function DealDetailContent({
             </dl>
           </CardContent>
         </Card>
+
+        {/* Email founder (staff only) */}
+        {hasStaffFields && allowedEmailTemplates.length > 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("deals.email.heading")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DealEmailComposer
+                key={`${deal.folderId}-${initialPreparedEmail?.templateKey ?? "none"}`}
+                dealId={deal.id}
+                recipientEmail={deal.founderEmail}
+                allowedTemplates={allowedEmailTemplates}
+                initialPrepared={initialPreparedEmail}
+                templateLabels={{
+                  shortlisted: t("deals.email.templates.shortlisted"),
+                  invited_to_pitch: t("deals.email.templates.invited_to_pitch"),
+                  more_information: t("deals.email.templates.more_information"),
+                  rejected: t("deals.email.templates.rejected"),
+                  invested: t("deals.email.templates.invested"),
+                }}
+                labels={{
+                  openButton: t("deals.email.openButton"),
+                  closeButton: t("deals.email.closeButton"),
+                  toLabel: t("deals.email.toLabel"),
+                  repliesNotice: t("deals.email.repliesNotice"),
+                  templateLabel: t("deals.email.templateLabel"),
+                  chooseTemplate: t("deals.email.chooseTemplate"),
+                  loadingTemplate: t("deals.email.loadingTemplate"),
+                  subjectLabel: t("deals.email.subjectLabel"),
+                  bodyLabel: t("deals.email.bodyLabel"),
+                  sendButton: t("deals.email.sendButton"),
+                  sendingButton: t("deals.email.sendingButton"),
+                  connectionError: t("deals.actions.connectionError"),
+                  sendConnectionError: t("deals.email.sendConnectionError"),
+                }}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
 
         {/* Documents */}
         <Card>
@@ -334,6 +418,7 @@ async function DealDetailContent({
                   submit: t("deals.actions.noteSubmit"),
                   submitting: t("deals.actions.noteSubmitting"),
                   empty: t("deals.actions.notesEmpty"),
+                  connectionError: t("deals.actions.connectionError"),
                 }}
               />
             </CardContent>
@@ -424,7 +509,10 @@ export default function DealDetailPage(props: PageProps<"/deals/[id]">) {
         </main>
       }
     >
-      <DealDetailContent params={props.params} />
+      <DealDetailContent
+        params={props.params}
+        searchParams={props.searchParams}
+      />
     </Suspense>
   );
 }
