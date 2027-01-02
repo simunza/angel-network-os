@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   afterTasks: [] as Array<() => Promise<void> | void>,
   sendSignInLink: vi.fn(),
   redeemSignInLink: vi.fn(),
+  getCurrentSession: vi.fn(),
   revokeCurrentSession: vi.fn(),
 }));
 
@@ -26,11 +27,18 @@ vi.mock("@/lib/auth/sign-in", () => ({
   redeemSignInLink: mocks.redeemSignInLink,
 }));
 
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`redirect:${path}`);
+  },
+}));
+
 vi.mock("@/lib/auth/session", () => ({
+  getCurrentSession: mocks.getCurrentSession,
   revokeCurrentSession: mocks.revokeCurrentSession,
 }));
 
-import { requestMagicLinkAction } from "@/app/login/actions";
+import { confirmSignInAction, requestMagicLinkAction } from "@/app/login/actions";
 import {
   magicLinkEmailLimiter,
   magicLinkIpLimiter,
@@ -190,5 +198,31 @@ describe("requestMagicLinkAction", () => {
     expect(blocked.message).toBe(
       "Too many sign-in attempts. Please wait a few minutes before trying again."
     );
+  });
+});
+
+describe("confirmSignInAction", () => {
+  const press = () => {
+    const formData = new FormData();
+    formData.set("token", "token-1");
+    formData.set("next", "/deals/123");
+    return confirmSignInAction(formData);
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("opens the page that was asked for, also on the second half of a double press", async () => {
+    mocks.redeemSignInLink.mockResolvedValueOnce(true).mockResolvedValue(false);
+    mocks.getCurrentSession.mockResolvedValue({ sessionId: "session-1" });
+    await expect(press()).rejects.toThrow("redirect:/deals/123");
+    await expect(press()).rejects.toThrow("redirect:/deals/123");
+  });
+
+  it("refuses a used link when nobody is signed in", async () => {
+    mocks.redeemSignInLink.mockResolvedValue(false);
+    mocks.getCurrentSession.mockResolvedValue(null);
+    await expect(press()).rejects.toThrow("redirect:/login?error=invalid");
   });
 });

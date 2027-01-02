@@ -10,7 +10,7 @@ import {
   magicLinkEmailLimiter,
   magicLinkIpLimiter,
 } from "@/lib/auth/rate-limit";
-import { revokeCurrentSession } from "@/lib/auth/session";
+import { getCurrentSession, revokeCurrentSession } from "@/lib/auth/session";
 import { redeemSignInLink, sendSignInLink } from "@/lib/auth/sign-in";
 import { t } from "@/lib/i18n";
 
@@ -73,9 +73,11 @@ export async function requestMagicLinkAction(
 export async function confirmSignInAction(formData: FormData): Promise<void> {
   const token = z.string().min(1).max(200).safeParse(formData.get("token"));
   const next = formData.get("next");
+  // A double press uses the link twice. The second one finds the new session.
   const signedIn =
-    token.success &&
-    (await redeemSignInLink(token.data, new Headers(await headers())));
+    (token.success &&
+      (await redeemSignInLink(token.data, new Headers(await headers())))) ||
+    (await getCurrentSession()) !== null;
   redirect(
     signedIn
       ? sanitizeNextPath(typeof next === "string" ? next : null)
