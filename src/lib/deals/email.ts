@@ -29,7 +29,6 @@ export type DealEmailTemplateKey = (typeof DEAL_EMAIL_TEMPLATES)[number];
 export type FolderType =
   | "inbox"
   | "working"
-  | "committee"
   | "invested"
   | "rejected"
   | "on_hold";

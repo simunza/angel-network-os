@@ -38,6 +38,12 @@ const DEFAULT_SCORECARD: ScorecardCriterion[] = [
   { key: "fit", label: "Fit with the network", description: "Alignment with angel expertise" },
 ];
 
+const SCREENING_SCORECARD: ScorecardCriterion[] = [
+  { key: "mandate", label: "Mandate", description: "Sector, stage and country that we invest in" },
+  { key: "team", label: "Team", description: "Founder experience and execution fit" },
+  { key: "readiness", label: "Readiness", description: "Complete application, ready for questions" },
+];
+
 async function main(): Promise<void> {
   console.info("Seeding Lakeside Angel Network (demo)...");
 
@@ -156,11 +162,10 @@ async function main(): Promise<void> {
         networkId: network.id,
         name: "Pipeline Committee",
         position: 0,
-        scorecardCriteria: DEFAULT_SCORECARD,
       })
       .onConflictDoUpdate({
         target: [committees.networkId, committees.name],
-        set: { position: 0, scorecardCriteria: DEFAULT_SCORECARD, updatedAt: new Date() },
+        set: { position: 0, updatedAt: new Date() },
       })
       .returning();
 
@@ -170,11 +175,10 @@ async function main(): Promise<void> {
         networkId: network.id,
         name: "Investment Committee",
         position: 1,
-        scorecardCriteria: DEFAULT_SCORECARD,
       })
       .onConflictDoUpdate({
         target: [committees.networkId, committees.name],
-        set: { position: 1, scorecardCriteria: DEFAULT_SCORECARD, updatedAt: new Date() },
+        set: { position: 1, updatedAt: new Date() },
       })
       .returning();
 
@@ -202,32 +206,28 @@ async function main(): Promise<void> {
         });
     }
 
+    // committeeId says who decides the stage. Without one, staff decide.
     const folderSpecs = [
-      { name: "Inbox", position: 0, type: "inbox" as const, committeeId: null, visibleToMembers: false, stageEmailTemplate: null },
-      { name: "Screening", position: 1, type: "working" as const, committeeId: null, visibleToMembers: false, stageEmailTemplate: null },
-      { name: "Pipeline Committee Vote", position: 2, type: "committee" as const, committeeId: pipelineCommittee.id, visibleToMembers: false, stageEmailTemplate: "shortlisted" },
-      { name: "Due Diligence", position: 3, type: "working" as const, committeeId: null, visibleToMembers: false, stageEmailTemplate: null },
-      { name: "Investment Committee", position: 4, type: "committee" as const, committeeId: investmentCommittee.id, visibleToMembers: true, stageEmailTemplate: null },
-      { name: "Invested", position: 5, type: "invested" as const, committeeId: null, visibleToMembers: false, stageEmailTemplate: "invested" },
-      { name: "Rejected", position: 6, type: "rejected" as const, committeeId: null, visibleToMembers: false, stageEmailTemplate: "rejected" },
-      { name: "On Hold", position: 7, type: "on_hold" as const, committeeId: null, visibleToMembers: false, stageEmailTemplate: null },
+      { name: "Inbox", type: "inbox" as const, committeeId: null, criteria: [], visibleToMembers: false, stageEmailTemplate: null },
+      { name: "Screening", type: "working" as const, committeeId: null, criteria: SCREENING_SCORECARD, visibleToMembers: false, stageEmailTemplate: null },
+      { name: "Pipeline Committee Vote", type: "working" as const, committeeId: pipelineCommittee.id, criteria: DEFAULT_SCORECARD, visibleToMembers: false, stageEmailTemplate: "shortlisted" },
+      { name: "Pitch Day", type: "working" as const, committeeId: null, criteria: [], visibleToMembers: true, stageEmailTemplate: "invited_to_pitch" },
+      { name: "Due Diligence", type: "working" as const, committeeId: null, criteria: [], visibleToMembers: false, stageEmailTemplate: null },
+      { name: "Investment Committee", type: "working" as const, committeeId: investmentCommittee.id, criteria: DEFAULT_SCORECARD, visibleToMembers: true, stageEmailTemplate: null },
+      { name: "Invested", type: "invested" as const, committeeId: null, criteria: [], visibleToMembers: false, stageEmailTemplate: "invested" },
+      { name: "Rejected", type: "rejected" as const, committeeId: null, criteria: [], visibleToMembers: false, stageEmailTemplate: "rejected" },
+      { name: "On Hold", type: "on_hold" as const, committeeId: null, criteria: [], visibleToMembers: false, stageEmailTemplate: null },
     ];
 
     const folderByName = new Map<string, string>();
-    for (const f of folderSpecs) {
+    for (const [position, { criteria, ...f }] of folderSpecs.entries()) {
+      const values = { ...f, position, scorecardCriteria: criteria };
       const [row] = await tx
         .insert(folders)
-        .values({ networkId: network.id, ...f })
+        .values({ networkId: network.id, ...values })
         .onConflictDoUpdate({
           target: [folders.networkId, folders.name],
-          set: {
-            position: f.position,
-            type: f.type,
-            committeeId: f.committeeId,
-            visibleToMembers: f.visibleToMembers,
-            stageEmailTemplate: f.stageEmailTemplate,
-            updatedAt: new Date(),
-          },
+          set: { ...values, updatedAt: new Date() },
         })
         .returning({ id: folders.id, name: folders.name });
       folderByName.set(row.name, row.id);
@@ -308,6 +308,7 @@ async function main(): Promise<void> {
         { companyName: "ClinicQ", founderName: "Mutale Mwamba", founderEmail: "clinicq@example.org", country: "ZM", city: "Lusaka", sector: "Health", stage: "Seed", askAmount: "80000.00", currency: "USD", instrument: "Equity", folder: "Screening", summary: "Outpatient queue management and electronic triage for private clinics.", assignedTo: null, rejectionReason: null, syndicateLeadId: null, rejectedAt: null },
         { companyName: "CargoConnect", founderName: "Wanjiku Njoroge", founderEmail: "cargoconnect@example.org", country: "KE", city: "Nairobi", sector: "Logistics", stage: "Seed", askAmount: "6000000.00", currency: "KES", instrument: "Revenue-Share / Royalty", folder: "Pipeline Committee Vote", summary: "Backhaul freight matching across East and Southern African corridors.", assignedTo: uid("analyst@example.org"), rejectionReason: null, syndicateLeadId: null, rejectedAt: null },
         { companyName: "LearnLite", founderName: "Bwalya Kaunda", founderEmail: "learnlite@example.org", country: "ZM", city: "Kitwe", sector: "Education", stage: "Pre-seed", askAmount: "300000.00", currency: "ZMW", instrument: "Debt", folder: "Pipeline Committee Vote", summary: "Offline-first curriculum tablets for community secondary schools.", assignedTo: uid("analyst@example.org"), rejectionReason: null, syndicateLeadId: null, rejectedAt: null },
+        { companyName: "HarvestBox", founderName: "Nchimunya Daka", founderEmail: "harvestbox@example.org", country: "ZM", city: "Choma", sector: "Agritech", stage: "Seed", askAmount: "90000.00", currency: "USD", instrument: "Equity", folder: "Pitch Day", summary: "Solar cold rooms that small-scale vegetable growers rent by the crate.", assignedTo: uid("analyst@example.org"), rejectionReason: null, syndicateLeadId: null, rejectedAt: null },
         { companyName: "GreenBrick", founderName: "Tendai Ncube", founderEmail: "greenbrick@example.org", country: "ZM", city: "Lusaka", sector: "Manufacturing", stage: "Series A", askAmount: "500000.00", currency: "USD", instrument: "Equity", folder: "Due Diligence", summary: "Low-carbon compressed earth building blocks using quarry tailings.", assignedTo: uid("analyst@example.org"), rejectionReason: null, syndicateLeadId: null, rejectedAt: null },
         { companyName: "FarmLedger", founderName: "Kofi Boateng", founderEmail: "farmledger@example.org", country: "ZM", city: "Lusaka", sector: "Agritech", stage: "Seed", askAmount: "120000.00", currency: "USD", instrument: "SAFE", folder: "Investment Committee", summary: "Input credit scoring and off-take bookkeeping for smallholder cooperatives.", assignedTo: uid("analyst@example.org"), rejectionReason: null, syndicateLeadId: uid("ruth@example.org"), rejectedAt: null },
         { companyName: "ShopMtaa", founderName: "Amina Hassan", founderEmail: "shopmtaa@example.org", country: "KE", city: "Mombasa", sector: "Retail", stage: "Pre-seed", askAmount: "2500000.00", currency: "KES", instrument: "Equity", folder: "On Hold", summary: "Neighborhood kiosk inventory restocking with 24-hour delivery.", assignedTo: uid("analyst@example.org"), rejectionReason: null, syndicateLeadId: null, rejectedAt: null },
@@ -375,6 +376,8 @@ async function main(): Promise<void> {
           networkId: network.id,
           dealId: cargoId,
           committeeId: pipelineCommittee.id,
+          folderId: folderByName.get("Pipeline Committee Vote")!,
+          scorecardCriteria: DEFAULT_SCORECARD,
           status: "open",
         })
         .returning();
@@ -393,6 +396,8 @@ async function main(): Promise<void> {
           networkId: network.id,
           dealId: learnLiteId,
           committeeId: pipelineCommittee.id,
+          folderId: folderByName.get("Pipeline Committee Vote")!,
+          scorecardCriteria: DEFAULT_SCORECARD,
           status: "open",
         })
         .returning();

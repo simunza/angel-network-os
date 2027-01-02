@@ -124,7 +124,7 @@ export async function addNote(
   }
 
   const networkId = actor.networkId;
-  const access = await loadDealAccess(networkId, input.dealId);
+  const access = await loadDealAccess(networkId, input.dealId, actor.id);
   if (!access || !can(actor, "deal.view", access.resource)) {
     throw new DealActionError("not_found", "Deal not found");
   }

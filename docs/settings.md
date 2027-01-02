@@ -46,18 +46,18 @@ Ask only what your network uses to decide, and check that your consent text cove
 
 | Setting | Type | Default | MVP |
 | :--- | :--- | :--- | :--- |
-| Folders | Ordered list: name, type, linked committee, visible to members | Inbox → Screening → Pipeline Committee Vote → Due Diligence → Investment Committee → Invested / Rejected / On Hold | MVP |
+| Folders (stages) | Ordered list: name, type, who decides (staff or one committee), scorecard criteria, visible to members | Inbox → Screening → Pipeline Committee Vote → Pitch Day → Due Diligence → Investment Committee → Invested / Rejected / On Hold | MVP |
+| Scorecard criteria per stage | List of `{ key, label, description }`, each scored 1–5 (empty means no scorecard) | Screening: 3 criteria; committee stages: Team, Market, Product, Traction, Fit with the network | MVP |
 | Rejection reasons | List of labels | Too early, Valuation, Outside mandate, Incomplete information, Other | MVP |
 | Email sent on each stage change | Template per folder, or none | See "Email templates" | MVP |
 
-Folder types: `inbox` (where new applications land; exactly one), `working`, `committee` (linked to one committee), `invested`, `rejected` (requires a reason), `on_hold`. A network must keep exactly one folder of each of the types `inbox`, `invested` and `rejected`.
+Folder types: `inbox` (where new applications land; exactly one), `working`, `invested`, `rejected` (requires a reason), `on_hold`. A network must keep exactly one folder of each of the types `inbox`, `invested` and `rejected`. Each `working` stage says who decides it via `committee_id`: a named committee, or staff when `committee_id` is empty. Only `working` stages can be owned by a committee.
 
 ## Committees
 
 | Setting | Type | Default | MVP |
 | :--- | :--- | :--- | :--- |
-| Committees | List: name, chair, members | Pipeline Committee, Investment Committee | MVP |
-| Scorecard criteria per committee | List: label, description; each scored 1–5 | Team, Market, Product, Traction, Fit with the network | MVP |
+| Committees | List: name, chair, members | Pipeline Committee, Investment Committee (optional — a network can have none) | MVP |
 | Vote options | Proceed, Hold, Reject | — | Fixed |
 | Individual votes visible to the committee | Only after the vote closes | — | Fixed |
 

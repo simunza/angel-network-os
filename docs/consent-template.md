@@ -2,7 +2,7 @@
 
 This is a starting point, not legal advice. Each network adapts it, has it checked against its own country's data protection law, and pastes the final text into Settings → Consent. In Zambia the relevant law is the Data Protection Act, No. 3 of 2021.
 
-Replace the words in `{{double braces}}`. The platform fills in `{{network_name}}`, `{{committee_names}}`, `{{storage_provider}}`, `{{storage_region}}`, `{{retention_months}}` and `{{privacy_contact_email}}` for you.
+Replace the words in `{{double braces}}`. The platform fills in `{{network_name}}`, `{{committee_names}}`, `{{storage_provider}}`, `{{storage_region}}`, `{{retention_months}}` and `{{privacy_contact_email}}` for you. `{{committee_names}}` lists only committees that own a stage; in a network with no committees owning a stage, it becomes `staff` (so the sentence reads "members of our staff").
 
 ---
 

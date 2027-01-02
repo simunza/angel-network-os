@@ -11,6 +11,8 @@ import {
   createTestWorld,
 } from "./helpers";
 
+const NOBODY = "00000000-0000-4000-8000-000000000000";
+
 describe("loadDealAccess", () => {
   afterAll(async () => {
     await getSql().end();
@@ -25,7 +27,7 @@ describe("loadDealAccess", () => {
       "CrossNet"
     );
 
-    await expect(loadDealAccess(worldA.network.id, deal.id)).resolves.toBeNull();
+    await expect(loadDealAccess(worldA.network.id, deal.id, NOBODY)).resolves.toBeNull();
   });
 
   it("lets an admin and an analyst view every deal in their own network", async () => {
@@ -46,7 +48,7 @@ describe("loadDealAccess", () => {
       "analyst"
     );
 
-    const access = await loadDealAccess(world.network.id, deal.id);
+    const access = await loadDealAccess(world.network.id, deal.id, NOBODY);
 
     expect(access).not.toBeNull();
     expect(can(admin.actor, "deal.view", access!.resource)).toBe(true);
@@ -76,19 +78,23 @@ describe("loadDealAccess", () => {
       networkId: world.network.id,
       dealId: movedOn.id,
       committeeId: world.pipeline.id,
-      status: "closed",
+      status: "decided",
+      outcome: "proceed",
+      folderId: world.committeeFolder.id,
+      scorecardCriteria: [],
     });
 
     const inCommitteeAccess = await loadDealAccess(
       world.network.id,
-      inCommittee.id
+      inCommittee.id,
+      NOBODY
     );
     expect(inCommitteeAccess).not.toBeNull();
     expect(can(member.actor, "deal.view", inCommitteeAccess!.resource)).toBe(
       true
     );
 
-    const movedAccess = await loadDealAccess(world.network.id, movedOn.id);
+    const movedAccess = await loadDealAccess(world.network.id, movedOn.id, NOBODY);
     expect(movedAccess).not.toBeNull();
     expect(movedAccess!.resource.reviewedCommitteeIds).toContain(
       world.pipeline.id
@@ -117,11 +123,12 @@ describe("loadDealAccess", () => {
 
     const visibleAccess = await loadDealAccess(
       world.network.id,
-      visibleDeal.id
+      visibleDeal.id,
+      NOBODY
     );
     expect(can(member.actor, "deal.view", visibleAccess!.resource)).toBe(true);
 
-    const hiddenAccess = await loadDealAccess(world.network.id, hiddenDeal.id);
+    const hiddenAccess = await loadDealAccess(world.network.id, hiddenDeal.id, NOBODY);
     expect(can(member.actor, "deal.view", hiddenAccess!.resource)).toBe(false);
   });
 
@@ -138,7 +145,7 @@ describe("loadDealAccess", () => {
       "PortfolioDeal"
     );
 
-    const access = await loadDealAccess(world.network.id, deal.id);
+    const access = await loadDealAccess(world.network.id, deal.id, NOBODY);
 
     expect(access).not.toBeNull();
     expect(can(portfolio.actor, "deal.view", access!.resource)).toBe(false);
@@ -158,7 +165,7 @@ describe("loadDealAccess", () => {
       "DisabledDeal"
     );
 
-    const access = await loadDealAccess(world.network.id, deal.id);
+    const access = await loadDealAccess(world.network.id, deal.id, NOBODY);
 
     expect(access).not.toBeNull();
     expect(can(disabled.actor, "deal.view", access!.resource)).toBe(false);
@@ -181,7 +188,7 @@ describe("loadDealAccess", () => {
     const secondFolder = await createTestFolder(
       world.network.id,
       "Second Committee Vote",
-      "committee",
+      "working",
       { position: 4, committeeId: secondCommittee.id }
     );
 
@@ -196,7 +203,10 @@ describe("loadDealAccess", () => {
       networkId: world.network.id,
       dealId: reviewedDeal.id,
       committeeId: world.pipeline.id,
-      status: "closed",
+      status: "decided",
+      outcome: "proceed",
+      folderId: world.committeeFolder.id,
+      scorecardCriteria: [],
     });
 
     // None of these three deals has any review row of its own.
@@ -219,7 +229,7 @@ describe("loadDealAccess", () => {
     ];
 
     for (const deal of unreviewedDeals) {
-      const access = await loadDealAccess(world.network.id, deal.id);
+      const access = await loadDealAccess(world.network.id, deal.id, NOBODY);
       expect(access).not.toBeNull();
       expect(access!.resource.reviewedCommitteeIds).toEqual([]);
       expect(can(member.actor, "deal.view", access!.resource)).toBe(false);
