@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { ensureAuthUser } from "@/lib/auth/people";
 import {
   committeeMembers,
   committees,
@@ -118,26 +119,32 @@ export async function createTestUser(
     committeeIds?: string[];
   } = {}
 ): Promise<{ userId: string; actor: Actor }> {
-  const [user] = await db
-    .insert(users)
-    .values({
-      networkId,
-      email,
-      name: `Test user ${email}`,
-      role,
-      status: options.status ?? "active",
-    })
-    .returning({ id: users.id });
-
   const committeeIds = options.committeeIds ?? [];
-  for (const committeeId of committeeIds) {
-    await db.insert(committeeMembers).values({
-      committeeId,
-      userId: user.id,
-      networkId,
-      isChair: false,
-    });
-  }
+  const user = await db.transaction(async (tx) => {
+    const authUserId = await ensureAuthUser(tx, email);
+    const [created] = await tx
+      .insert(users)
+      .values({
+        networkId,
+        authUserId,
+        email,
+        name: `Test user ${email}`,
+        role,
+        status: options.status ?? "active",
+      })
+      .returning({ id: users.id });
+
+    for (const committeeId of committeeIds) {
+      await tx.insert(committeeMembers).values({
+        committeeId,
+        userId: created.id,
+        networkId,
+        isChair: false,
+      });
+    }
+
+    return created;
+  });
 
   const actor: Actor = {
     id: user.id,

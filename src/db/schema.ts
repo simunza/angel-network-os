@@ -14,6 +14,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -91,6 +92,25 @@ export const networks = pgTable("networks", {
     .notNull(),
 });
 
+/**
+ * One row per email address, owned by Better Auth. It has no network_id,
+ * because one person can belong to several networks. Only src/lib/auth reads it.
+ */
+export const authUsers = pgTable("auth_users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  // Better Auth requires a name. It stays empty: names belong to a network.
+  name: text("name").notNull().default(""),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const users = pgTable(
   "users",
   {
@@ -98,6 +118,9 @@ export const users = pgTable(
     networkId: uuid("network_id")
       .notNull()
       .references(() => networks.id, { onDelete: "cascade" }),
+    authUserId: uuid("auth_user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     email: text("email").notNull(),
     name: text("name").notNull(),
     role: userRoleEnum("role").notNull(),
@@ -113,6 +136,7 @@ export const users = pgTable(
   },
   (table) => [
     uniqueIndex("users_network_email_idx").on(table.networkId, table.email),
+    unique("users_network_auth_user_key").on(table.networkId, table.authUserId),
   ]
 );
 

@@ -11,6 +11,7 @@ import {
   users,
 } from "@/db/schema";
 import { writeAuditLog } from "@/lib/audit";
+import { ensureAuthUser } from "@/lib/auth/people";
 import { getCurrentSession } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import { parseMembersCsv, parsePortfolioCsv, type CsvRowError } from "@/lib/import/csv";
@@ -140,10 +141,12 @@ export async function runCsvImportAction(
         }
 
         if (row.company_email) {
+          const authUserId = await ensureAuthUser(tx, row.company_email);
           const [pcUser] = await tx
             .insert(users)
             .values({
               networkId: session.network.id,
+              authUserId,
               email: row.company_email,
               name: row.name,
               role: "portfolio_company",
@@ -216,10 +219,12 @@ export async function runCsvImportAction(
         )
         .limit(1);
 
+      const authUserId = await ensureAuthUser(tx, row.email);
       const [user] = await tx
         .insert(users)
         .values({
           networkId: session.network.id,
+          authUserId,
           email: row.email,
           name: row.name,
           role: row.role,
