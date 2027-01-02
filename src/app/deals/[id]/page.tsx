@@ -64,6 +64,7 @@ async function DealDetailContent({
     moving: t("deals.actions.moveMoving"),
     cancel: t("deals.actions.moveCancel"),
     refresh: t("deals.actions.moveRefresh"),
+    connectionError: t("deals.actions.connectionError"),
   };
 
   const location = [deal.city?.trim(), deal.country.trim()]
@@ -216,6 +217,7 @@ async function DealDetailContent({
                     unassigned: t("deals.unassignedOption"),
                     save: t("deals.actions.assignSave"),
                     saving: t("deals.actions.assignSaving"),
+                    connectionError: t("deals.actions.connectionError"),
                   }}
                 />
               </div>
@@ -334,6 +336,7 @@ async function DealDetailContent({
                   submit: t("deals.actions.noteSubmit"),
                   submitting: t("deals.actions.noteSubmitting"),
                   empty: t("deals.actions.notesEmpty"),
+                  connectionError: t("deals.actions.connectionError"),
                 }}
               />
             </CardContent>

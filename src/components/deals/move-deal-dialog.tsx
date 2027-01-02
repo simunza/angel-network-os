@@ -33,6 +33,7 @@ export interface MoveDealDialogProps {
     moving: string;
     cancel: string;
     refresh: string;
+    connectionError: string;
   };
 }
 
@@ -86,14 +87,19 @@ export function MoveDealDialog({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
-      const result = await moveDealAction(null, formData);
-      if (result.ok) {
-        setError(null);
+      try {
+        const result = await moveDealAction(null, formData);
+        if (result.ok) {
+          setError(null);
+          setErrorCode(null);
+          dialogRef.current?.close();
+        } else {
+          setError(result.error ?? null);
+          setErrorCode(result.code ?? null);
+        }
+      } catch {
+        setError(labels.connectionError);
         setErrorCode(null);
-        dialogRef.current?.close();
-      } else {
-        setError(result.error ?? null);
-        setErrorCode(result.code ?? null);
       }
     });
   }

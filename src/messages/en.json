@@ -147,6 +147,7 @@
       "invalidReason": "Choose a valid rejection reason.",
       "conflict": "This deal was already moved by someone else. Refresh to see its current folder.",
       "invalidNote": "Write a note between 1 and 5,000 characters.",
+      "connectionError": "Couldn't reach the server. Check your connection and try again.",
       "unexpectedError": "Something went wrong. Please try again."
     }
   },
