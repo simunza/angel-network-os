@@ -93,6 +93,11 @@ export function MoveDealDialog({
           setError(null);
           setErrorCode(null);
           dialogRef.current?.close();
+          if (result.stageEmailTemplate) {
+            router.push(
+              `/deals/${dealId}?email=${encodeURIComponent(result.stageEmailTemplate)}`
+            );
+          }
         } else {
           setError(result.error ?? null);
           setErrorCode(result.code ?? null);

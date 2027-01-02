@@ -149,6 +149,35 @@
       "invalidNote": "Write a note between 1 and 5,000 characters.",
       "connectionError": "Couldn't reach the server. Check your connection and try again.",
       "unexpectedError": "Something went wrong. Please try again."
+    },
+    "email": {
+      "heading": "Email founder",
+      "openButton": "Email founder",
+      "closeButton": "Close",
+      "toLabel": "To",
+      "repliesNotice": "Replies go to the network's own mailbox and don't appear on the platform.",
+      "templateLabel": "Template",
+      "chooseTemplate": "Choose a template",
+      "loadingTemplate": "Loading template...",
+      "subjectLabel": "Subject",
+      "bodyLabel": "Message",
+      "sendButton": "Send email",
+      "sendingButton": "Sending...",
+      "sentSuccess": "Email sent.",
+      "sendFailed": "The email wasn't sent",
+      "invalidTemplate": "Choose a valid email template.",
+      "invalidFolderForTemplate": "This template cannot be sent while the deal is in its current folder.",
+      "templateNotFound": "This email template is not configured for your network.",
+      "invalidSubject": "Subject must be 1 to 200 characters with no line breaks.",
+      "invalidBody": "Message must be 1 to 10,000 characters.",
+      "unfilledPlaceholder": "Replace all {{placeholders}} before sending.",
+      "templates": {
+        "shortlisted": "Shortlisted",
+        "invited_to_pitch": "Invited to pitch",
+        "more_information": "Request more information",
+        "rejected": "Rejection",
+        "invested": "Invested"
+      }
     }
   },
   "apply": {

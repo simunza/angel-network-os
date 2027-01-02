@@ -191,7 +191,11 @@ export async function moveDeal(
     rejectionReason?: string | null;
   },
   options: ActionAuditOptions = {}
-): Promise<{ dealId: string; toFolderId: string }> {
+): Promise<{
+  dealId: string;
+  toFolderId: string;
+  stageEmailTemplate: string | null;
+}> {
   authorize(actor, "deal.move", { networkId: actor.networkId });
 
   if (
@@ -230,6 +234,7 @@ export async function moveDeal(
           id: folders.id,
           name: folders.name,
           type: folders.type,
+          stageEmailTemplate: folders.stageEmailTemplate,
         })
         .from(folders)
         .where(
@@ -327,6 +332,10 @@ export async function moveDeal(
       ipAddress: options.ipAddress ?? null,
     });
 
-    return { dealId: deal.id, toFolderId: targetFolder.id };
+    return {
+      dealId: deal.id,
+      toFolderId: targetFolder.id,
+      stageEmailTemplate: targetFolder.stageEmailTemplate,
+    };
   });
 }
