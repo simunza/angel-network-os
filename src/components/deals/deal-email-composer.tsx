@@ -75,6 +75,8 @@ export function DealEmailComposer({
   const [loadingTemplate, setLoadingTemplate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [awaitingSendConfirmation, setAwaitingSendConfirmation] =
+    useState(false);
   const [isSending, startSending] = useTransition();
 
   const loadSeqRef = useRef(0);
@@ -103,6 +105,7 @@ export function DealEmailComposer({
 
   const loadTemplate = useCallback(
     async (templateKey: string) => {
+      if (awaitingSendConfirmation) return;
       const seq = ++loadSeqRef.current;
       setSelectedTemplate(templateKey);
       setError(null);
@@ -163,7 +166,7 @@ export function DealEmailComposer({
         }
       }
     },
-    [dealId, labels.connectionError]
+    [awaitingSendConfirmation, dealId, labels.connectionError]
   );
 
   function handleOpen() {
@@ -192,6 +195,7 @@ export function DealEmailComposer({
             body: "",
             messageId: nextMsgId,
           };
+          setAwaitingSendConfirmation(false);
           setSuccess(res.message ?? null);
           setError(null);
           setSelectedTemplate("");
@@ -205,15 +209,23 @@ export function DealEmailComposer({
             ...lastCommittedRef.current,
             messageId: nextMsgId,
           };
+          setAwaitingSendConfirmation(false);
           setError(res.error ?? null);
           setMessageId(nextMsgId);
+        } else if (res.status === "queued") {
+          // Still queued on the server: keep the same messageId and keep the
+          // fields read-only so the user can't edit before confirmation.
+          setAwaitingSendConfirmation(true);
+          setError(res.error ?? null);
         } else {
-          // For queued duplicates or validation errors, keep the same messageId.
+          // Validation or permission error before queueing: allow editing again.
+          setAwaitingSendConfirmation(false);
           setError(res.error ?? null);
         }
       } catch {
         // Reply may have been lost after the server sent the email: keep the
-        // same messageId so a retry cannot send a second copy.
+        // same messageId and lock the fields until a retry gets a server answer.
+        setAwaitingSendConfirmation(true);
         setError(labels.sendConnectionError);
       }
     });
@@ -271,6 +283,9 @@ export function DealEmailComposer({
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <input type="hidden" name="dealId" value={dealId} />
         <input type="hidden" name="messageId" value={messageId} />
+        {awaitingSendConfirmation ? (
+          <input type="hidden" name="templateKey" value={selectedTemplate} />
+        ) : null}
 
         <div className="flex flex-col gap-1.5">
           <label
@@ -281,11 +296,12 @@ export function DealEmailComposer({
           </label>
           <select
             id={templateSelectId}
-            name="templateKey"
+            name={awaitingSendConfirmation ? undefined : "templateKey"}
             value={selectedTemplate}
             onChange={(e) => void loadTemplate(e.target.value)}
+            disabled={awaitingSendConfirmation}
             required
-            className="h-9 w-full rounded-lg border border-input bg-background px-2.5 py-1 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="h-9 w-full rounded-lg border border-input bg-background px-2.5 py-1 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-muted/50 disabled:text-muted-foreground"
           >
             <option value="">{labels.chooseTemplate}</option>
             {allowedTemplates.map((key) => (
@@ -317,9 +333,14 @@ export function DealEmailComposer({
                 type="text"
                 maxLength={200}
                 required
+                readOnly={awaitingSendConfirmation}
                 value={subject}
-                onChange={(e) => updateDraftSubject(e.target.value)}
-                className="h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                onChange={(e) => {
+                  if (!awaitingSendConfirmation) {
+                    updateDraftSubject(e.target.value);
+                  }
+                }}
+                className="h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 read-only:bg-muted/50 read-only:text-muted-foreground"
               />
             </div>
 
@@ -336,9 +357,14 @@ export function DealEmailComposer({
                 rows={7}
                 maxLength={10000}
                 required
+                readOnly={awaitingSendConfirmation}
                 value={body}
-                onChange={(e) => updateDraftBody(e.target.value)}
-                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                onChange={(e) => {
+                  if (!awaitingSendConfirmation) {
+                    updateDraftBody(e.target.value);
+                  }
+                }}
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 read-only:bg-muted/50 read-only:text-muted-foreground"
               />
             </div>
           </>

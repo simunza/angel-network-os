@@ -310,7 +310,7 @@ async function DealDetailContent({
             </CardHeader>
             <CardContent>
               <DealEmailComposer
-                key={`${deal.folderId}-${initialPreparedEmail?.templateKey ?? "none"}`}
+                key={deal.folderId}
                 dealId={deal.id}
                 recipientEmail={deal.founderEmail}
                 allowedTemplates={allowedEmailTemplates}
