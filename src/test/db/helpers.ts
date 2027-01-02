@@ -2,7 +2,9 @@ import { db } from "@/db";
 import { ensureAuthUser } from "@/lib/auth/people";
 import {
   committeeMembers,
+  committeeReviews,
   committees,
+  conflictDeclarations,
   deals,
   documents,
   folders,
@@ -217,4 +219,31 @@ export async function createTestDocument(
     })
     .returning();
   return document;
+}
+
+/** An open vote in which each member has declared that they have no conflict. */
+export async function createTestReview(
+  deal: { id: string; networkId: string; folderId: string },
+  committeeId: string,
+  clearedActors: Actor[] = []
+) {
+  const [review] = await db
+    .insert(committeeReviews)
+    .values({
+      networkId: deal.networkId,
+      dealId: deal.id,
+      folderId: deal.folderId,
+      committeeId,
+      scorecardCriteria: [],
+    })
+    .returning();
+  for (const actor of clearedActors) {
+    await db.insert(conflictDeclarations).values({
+      networkId: deal.networkId,
+      reviewId: review.id,
+      userId: actor.id,
+      hasConflict: false,
+    });
+  }
+  return review;
 }

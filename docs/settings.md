@@ -60,6 +60,7 @@ Folder types: `inbox` (where new applications land; exactly one), `working`, `in
 | Committees | List: name, chair, members | Pipeline Committee, Investment Committee (optional — a network can have none) | MVP |
 | Vote options | Proceed, Hold, Reject | — | Fixed |
 | Individual votes visible to the committee | Only after the vote closes | — | Fixed |
+| Hide documents until no conflict declared (`reviews.conflictBlocksDocuments`) | Yes / no | Yes (`true`) | MVP |
 
 ## Members and matching
 

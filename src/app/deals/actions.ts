@@ -61,6 +61,8 @@ function mapActionError(code: DealActionErrorCode): string {
       return t("deals.actions.reasonNotAllowed");
     case "invalid_reason":
       return t("deals.actions.invalidReason");
+    case "review_open":
+      return t("deals.actions.reviewOpen");
     case "conflict":
       return t("deals.actions.conflict");
     case "invalid_input":

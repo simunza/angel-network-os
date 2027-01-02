@@ -1,7 +1,15 @@
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { deals, documents, folders, networkSettings, users } from "@/db/schema";
+import {
+  committeeMembers,
+  committees,
+  deals,
+  documents,
+  folders,
+  networkSettings,
+  users,
+} from "@/db/schema";
 import { loadDealAccess } from "@/lib/deals/access";
 import {
   getAllowedEmailTemplates,
@@ -19,6 +27,8 @@ import {
   type Actor,
   type DocumentKind,
 } from "@/lib/permissions";
+import { listDealReviews, type DealReview } from "@/lib/reviews/detail";
+import { suggestedStage, type Decision } from "@/lib/reviews/outcome";
 import { parseNetworkSettings } from "@/lib/settings/schema";
 
 const uuidSchema = z.string().uuid();
@@ -49,6 +59,7 @@ export interface DealDetailBase {
   founderName: string;
   assignedToId: string | null;
   assignedToName: string | null;
+  folderChangedAt: Date;
   createdAt: Date;
 }
 
@@ -67,9 +78,24 @@ export interface DealMoveFolderOption {
   visibleToMembers: boolean;
 }
 
+export interface StageDecisionSuggestion {
+  outcome: Decision;
+  folderId: string | null;
+  folderName: string | null;
+}
+
 export interface DealDetailResult {
   deal: DealDetail;
   documents: DealDocumentSummary[];
+  /** Why a committee member can't see the documents. Null for everyone else. */
+  documentsHeldBack: "unanswered" | "conflict" | null;
+  reviews: DealReview[];
+  currentStageCommittee: {
+    id: string;
+    name: string;
+    memberCount: number;
+  } | null;
+  stageDecisionSuggestion: StageDecisionSuggestion | null;
   notes: DealNoteItem[];
   timeline: DealTimelineEntry[];
   permissions: {
@@ -78,6 +104,8 @@ export interface DealDetailResult {
     canReadNotes: boolean;
     canAddNote: boolean;
     canReadTimeline: boolean;
+    canReadReviews: boolean;
+    canManageReviews: boolean;
   };
   assignees: Array<{ id: string; name: string }>;
   moveFolders: DealMoveFolderOption[];
@@ -86,6 +114,7 @@ export interface DealDetailResult {
   networkSettings: {
     timeZone: string;
     brandColour: string;
+    conflictBlocksDocuments: boolean;
   };
 }
 
@@ -109,11 +138,17 @@ export async function getDeal(
   const canReadNotes = can(actor, "deal.note", access.resource);
   const canAddNote = can(actor, "deal.note_add", access.resource);
   const canReadTimeline = can(actor, "deal.timeline_read", { networkId });
+  const canReadReviews = can(actor, "review.conflicts_read", access.resource);
+  const canManageReviews = can(actor, "review.manage", { networkId });
+  const stageCommitteeId = access.resource.folderCommitteeId ?? null;
 
   const [
     dealRow,
     docRows,
     settingsRow,
+    dealReviews,
+    stageCommitteeRow,
+    stageCommitteeSeats,
     dealNotes,
     timeline,
     assigneeRows,
@@ -141,6 +176,7 @@ export async function getDeal(
             rejectionReason: deals.rejectionReason,
             assignedToId: deals.assignedTo,
             assignedToName: users.name,
+            folderChangedAt: deals.folderChangedAt,
             createdAt: deals.createdAt,
           })
           .from(deals)
@@ -172,6 +208,7 @@ export async function getDeal(
             founderName: deals.founderName,
             assignedToId: deals.assignedTo,
             assignedToName: users.name,
+            folderChangedAt: deals.folderChangedAt,
             createdAt: deals.createdAt,
           })
           .from(deals)
@@ -208,6 +245,39 @@ export async function getDeal(
       .from(networkSettings)
       .where(eq(networkSettings.networkId, networkId))
       .limit(1),
+    listDealReviews(actor, dealId, access.resource),
+    canManageReviews && stageCommitteeId
+      ? db
+          .select({ id: committees.id, name: committees.name })
+          .from(committees)
+          .where(
+            and(
+              eq(committees.networkId, networkId),
+              eq(committees.id, stageCommitteeId)
+            )
+          )
+          .limit(1)
+      : Promise.resolve([]),
+    canManageReviews && stageCommitteeId
+      ? db
+          .select({ userId: committeeMembers.userId })
+          .from(committeeMembers)
+          .innerJoin(
+            users,
+            and(
+              eq(users.id, committeeMembers.userId),
+              eq(users.networkId, networkId)
+            )
+          )
+          .where(
+            and(
+              eq(committeeMembers.networkId, networkId),
+              eq(committeeMembers.committeeId, stageCommitteeId),
+              eq(users.role, "member"),
+              eq(users.status, "active")
+            )
+          )
+      : Promise.resolve([]),
     listDealNotes(actor, dealId, access.resource),
     listDealTimeline(actor, dealId),
     canAssign
@@ -251,9 +321,61 @@ export async function getDeal(
 
   const settings = parseNetworkSettings(settingsRow[0]?.settings);
 
+  const { documentAccess } = access.resource;
+  const documentsHeldBack =
+    !showStaffFields &&
+    can(actor, "review.conflicts_read", access.resource) &&
+    documentAccess !== undefined &&
+    documentAccess !== "open"
+      ? documentAccess
+      : null;
+
+  const currentStageCommittee =
+    stageCommitteeRow[0]
+      ? {
+          id: stageCommitteeRow[0].id,
+          name: stageCommitteeRow[0].name,
+          memberCount: stageCommitteeSeats.length,
+        }
+      : null;
+
+  const hasUnfinishedReview = dealReviews.some(
+    (r) => r.status === "open" || r.status === "closed"
+  );
+  const newestDecided = dealReviews.find((r) => r.status === "decided");
+  let stageDecisionSuggestion: StageDecisionSuggestion | null = null;
+  if (
+    canMove &&
+    !hasUnfinishedReview &&
+    newestDecided &&
+    newestDecided.outcome &&
+    newestDecided.folderId === deal.folderId &&
+    newestDecided.record?.decision?.decidedAt &&
+    new Date(newestDecided.record.decision.decidedAt).getTime() >=
+      deal.folderChangedAt.getTime()
+  ) {
+    const suggestedId = suggestedStage(
+      folderRows,
+      deal.folderId,
+      newestDecided.outcome
+    );
+    const suggestedFolder = suggestedId
+      ? folderRows.find((f) => f.id === suggestedId) ?? null
+      : null;
+    stageDecisionSuggestion = {
+      outcome: newestDecided.outcome,
+      folderId: suggestedFolder?.id ?? null,
+      folderName: suggestedFolder?.name ?? null,
+    };
+  }
+
   return {
     deal,
     documents: allowedDocuments,
+    documentsHeldBack,
+    reviews: dealReviews,
+    currentStageCommittee,
+    stageDecisionSuggestion,
     notes: dealNotes,
     timeline,
     permissions: {
@@ -262,6 +384,8 @@ export async function getDeal(
       canReadNotes,
       canAddNote,
       canReadTimeline,
+      canReadReviews,
+      canManageReviews,
     },
     assignees: assigneeRows,
     moveFolders: folderRows,
@@ -270,6 +394,7 @@ export async function getDeal(
     networkSettings: {
       timeZone: settings.identity.timeZone,
       brandColour: settings.identity.brandColour,
+      conflictBlocksDocuments: settings.reviews.conflictBlocksDocuments,
     },
   };
 }

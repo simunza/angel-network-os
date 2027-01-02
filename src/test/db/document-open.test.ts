@@ -17,6 +17,7 @@ import * as s3Module from "@/lib/storage/s3";
 import {
   createTestDeal,
   createTestDocument,
+  createTestReview,
   createTestUser,
   createTestWorld,
 } from "./helpers";
@@ -218,7 +219,9 @@ describe("openDealDocument and getDealDocumentForViewer", () => {
       );
     expect(refusedLogs).toHaveLength(0);
 
-    // Committee member can open financials
+    // Committee member can open financials after declaring no conflict
+    expect(await openDealDocument(committeeMember, financials.id)).toBeNull();
+    await createTestReview(visibleDeal, world.pipeline.id, [committeeMember]);
     expect(await openDealDocument(committeeMember, financials.id)).not.toBeNull();
   });
 

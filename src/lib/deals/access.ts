@@ -5,8 +5,10 @@ import {
   conflictDeclarations,
   deals,
   folders,
+  networkSettings,
 } from "@/db/schema";
 import type { PermissionResource } from "@/lib/permissions";
+import { parseNetworkSettings } from "@/lib/settings/schema";
 
 /**
  * Loads the facts that decide what an actor may do with a deal: the network,
@@ -65,6 +67,17 @@ export async function loadDealAccess(
       )
     );
 
+  const [settingsRow] = await db
+    .select({ settings: networkSettings.settings })
+    .from(networkSettings)
+    .where(eq(networkSettings.networkId, networkId))
+    .limit(1);
+  const { conflictBlocksDocuments } = parseNetworkSettings(
+    settingsRow?.settings
+  ).reviews;
+  const conflictedOnDeal = reviewRows.some((row) => row.hasConflict === true);
+  const clearedOnDeal = reviewRows.some((row) => row.hasConflict === false);
+
   return {
     dealId: deal.dealId,
     folderId: deal.folderId,
@@ -75,7 +88,14 @@ export async function loadDealAccess(
       reviewedCommitteeIds: reviewRows.flatMap((row) =>
         row.committeeId ? [row.committeeId] : []
       ),
-      conflictedOnDeal: reviewRows.some((row) => row.hasConflict === true),
+      conflictedOnDeal,
+      documentAccess: !conflictBlocksDocuments
+        ? "open"
+        : conflictedOnDeal
+          ? "conflict"
+          : clearedOnDeal
+            ? "open"
+            : "unanswered",
     },
   };
 }

@@ -42,8 +42,8 @@ Chipo selects PayKwacha in the Inbox, moves it to Rejected and picks the reason 
 Ruth opens the Pipeline Committee room on CargoConnect and LearnLite. She declares no conflict and asks LearnLite's founder a question. Chipo releases it, and the founder signs in from the email and answers. Ruth reads the answer, scores LearnLite on the scorecard and votes Proceed with a comment. Chipo closes the vote and records the outcome.
 
 - [ ] Committee members see deals in their own committees' folders and in folders visible to members, and nothing else.
-- [ ] A member can't vote until they have answered the conflict question.
-- [ ] On CargoConnect, Joseph's declared conflict shows, and he can't vote.
+- [ ] A member can't vote (or open the deal's documents when the conflict rule is on) until they have answered the conflict question.
+- [ ] On CargoConnect, Joseph's declared conflict shows, and he can't vote, read notes, or open the documents.
 - [ ] The founder answers without choosing a password, and sees the committee's name. Ruth's name and email address don't appear in the platform, the email, or its reply address.
 - [ ] Ruth sees the answer but not the founder's email address or phone number, in the platform or in her notification email.
 - [ ] On CargoConnect, Joseph can't ask questions or read the answers.
