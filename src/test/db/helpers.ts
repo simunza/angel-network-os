@@ -21,7 +21,6 @@ import { parseNetworkSettings } from "@/lib/settings/schema";
 export type TestFolderType =
   | "inbox"
   | "working"
-  | "committee"
   | "invested"
   | "rejected"
   | "on_hold";
@@ -45,7 +44,7 @@ export async function createTestNetwork(slug: string) {
 export async function createTestCommittee(networkId: string, name: string) {
   const [committee] = await db
     .insert(committees)
-    .values({ networkId, name, position: 0, scorecardCriteria: [] })
+    .values({ networkId, name, position: 0 })
     .returning();
   return committee;
 }
@@ -92,7 +91,7 @@ export async function createTestWorld(slug: string) {
   const committeeFolder = await createTestFolder(
     network.id,
     "Pipeline Committee Vote",
-    "committee",
+    "working",
     { position: 1, committeeId: pipeline.id }
   );
   const workingFolder = await createTestFolder(
@@ -104,7 +103,7 @@ export async function createTestWorld(slug: string) {
   const visibleFolder = await createTestFolder(
     network.id,
     "Investment Committee",
-    "committee",
+    "working",
     { position: 3, committeeId: pipeline.id, visibleToMembers: true }
   );
   return { network, inbox, pipeline, committeeFolder, workingFolder, visibleFolder };

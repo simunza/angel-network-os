@@ -35,6 +35,8 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+const NOBODY = "00000000-0000-4000-8000-000000000000";
+
 describe("deal actions (assign, notes, move/reject, timeline)", () => {
   it("refuses another network's deal, folder, and assignee in every action", async () => {
     const worldA = await createTestWorld("act-iso-a");
@@ -137,7 +139,10 @@ describe("deal actions (assign, notes, move/reject, timeline)", () => {
       networkId: world.network.id,
       dealId: deal.id,
       committeeId: world.pipeline.id,
-      status: "closed",
+      status: "decided",
+      outcome: "proceed",
+      folderId: world.committeeFolder.id,
+      scorecardCriteria: [],
     });
 
     // Assign: admin only, and only to active/invited admin or analyst
@@ -213,7 +218,7 @@ describe("deal actions (assign, notes, move/reject, timeline)", () => {
     });
 
     // After move, committee member can STILL read notes, but can NO LONGER add notes
-    const accessAfterMove = await loadDealAccess(world.network.id, deal.id);
+    const accessAfterMove = await loadDealAccess(world.network.id, deal.id, NOBODY);
     expect(accessAfterMove).not.toBeNull();
     const visibleNotes = await listDealNotes(
       committeeMember,
@@ -707,8 +712,8 @@ describe("deal actions (assign, notes, move/reject, timeline)", () => {
     expect(timelineA2.map((e) => e.kind).sort()).toEqual(["email", "moved"]);
 
     // Notes for dealA1 and dealA2 never cross over
-    const accessA1 = await loadDealAccess(worldA.network.id, dealA1.id);
-    const accessA2 = await loadDealAccess(worldA.network.id, dealA2.id);
+    const accessA1 = await loadDealAccess(worldA.network.id, dealA1.id, NOBODY);
+    const accessA2 = await loadDealAccess(worldA.network.id, dealA2.id, NOBODY);
     const notesA1 = await listDealNotes(adminA, dealA1.id, accessA1!.resource);
     const notesA2 = await listDealNotes(adminA, dealA2.id, accessA2!.resource);
     expect(notesA1.map((n) => n.body)).toEqual(["NOTE_ON_DEAL_A1"]);

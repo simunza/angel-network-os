@@ -47,7 +47,7 @@ Ruth opens the Pipeline Committee room on CargoConnect and LearnLite. She declar
 - [ ] The founder answers without choosing a password, and sees the committee's name. Ruth's name and email address don't appear in the platform, the email, or its reply address.
 - [ ] Ruth sees the answer but not the founder's email address or phone number, in the platform or in her notification email.
 - [ ] On CargoConnect, Joseph can't ask questions or read the answers.
-- [ ] Scorecard criteria come from the committee's settings.
+- [ ] Scorecard criteria come from the stage's settings.
 - [ ] Closing the vote creates a decision record (date, votes, conflicts, outcome) that can be exported for minutes.
 
 ## Scene 5: Matching angels to a deal (3 min)

@@ -32,15 +32,18 @@ Founder access *(planned)* comes from a row in `deal_founders`, not only from th
 | Move a deal between folders | ✓ | ✓ | | | |
 | Reject a deal (with a reason) | ✓ | ✓ | | | |
 | Assign an analyst to a deal | ✓ | | | | |
-| Read private notes | ✓ | ✓ | Committee | | |
-| Add private notes | ✓ | ✓ | Committee (current folder only) | | |
+| Read private notes | ✓ | ✓ | Committee (no conflict) | | |
+| Add private notes | ✓ | ✓ | Committee (current folder, no conflict) | | |
 | Read a deal's timeline | ✓ | ✓ | | | |
 | Email an applicant (`shortlisted`, `invited_to_pitch`, `more_information`, `rejected`) | ✓ | ✓ | | | |
 | Email an applicant (`invested`) | ✓ | | | | |
-| Open and close a committee review | ✓ | | | | |
-| Declare a conflict and vote | | | Committee | | |
+| Open, close, decide and cancel a committee review | ✓ | ✓ | | | |
+| Record a staff decision (stage with no committee) | ✓ | ✓ | | | |
+| See who hasn't voted yet | ✓ | ✓ | | | |
+| Open the committee room (`/reviews`) | ✓ | ✓ | ✓ | | |
+| Declare a conflict and vote | | | Seat on the review's committee | | |
 | See conflict declarations (open and closed) | ✓ | ✓ | Committee | | |
-| See individual votes | ✓ after close | ✓ after close | Committee, after close | | |
+| See individual votes | ✓ after close | ✓ after close | Committee (no conflict), after close | | |
 | See the vote count while open | ✓ | ✓ | Committee | | |
 | Export a decision record | ✓ | ✓ | | | |
 | Soft-circle on a deal | | | Visible | Visible | |
@@ -58,7 +61,7 @@ Founder access *(planned)* comes from a row in `deal_founders`, not only from th
 | Edit settings and templates | ✓ | | | | |
 | Read the audit log | ✓ | | | | |
 
-An admin never votes: the coordinator runs the process. If a network wants its coordinator to vote, the coordinator also needs a separate member account. Committee chair (`is_chair`) is displayed in the committee UI and exported decision records; in MVP, the admin opens and closes committee votes.
+An admin never votes: the coordinator runs the process. If a network wants its coordinator to vote, the coordinator also needs a separate member account. Committee chair (`is_chair`) is displayed in the committee UI and exported decision records; in MVP, the admin and analysts open, close, decide and cancel committee votes. A committee member who declares a conflict on a deal cannot vote, read or add private notes, or read individual votes on that deal.
 
 Committee members don't see the founder's email address or phone number. Only the admin and analyst do. The platform can't hide contact details that a founder writes inside a pitch deck or an answer.
 

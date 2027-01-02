@@ -1,5 +1,6 @@
 export type UserRole = "admin" | "analyst" | "member" | "portfolio_company";
 export type UserStatus = "invited" | "active" | "disabled";
+export type ReviewStatus = "open" | "closed" | "decided" | "cancelled";
 export type DocumentKind = "deck" | "financials" | "diligence" | "report" | "other";
 
 export interface Actor {
@@ -24,6 +25,9 @@ export type PermissionAction =
   | "deal.timeline_read"
   | "deal.email"
   | "review.manage"
+  | "review.decide_as_staff"
+  | "review.waiting_read"
+  | "review.room"
   | "review.declare_conflict"
   | "review.vote"
   | "review.conflicts_read"
@@ -53,8 +57,11 @@ export interface PermissionResource {
   documentKind?: DocumentKind;
   templateKey?: string | null;
   committeeId?: string | null;
-  reviewStatus?: "open" | "closed";
+  reviewStatus?: ReviewStatus;
+  /** The actor's own answer in this review. Undefined when not answered. */
   hasConflict?: boolean;
+  /** The actor has declared a conflict in any review of this deal. */
+  conflictedOnDeal?: boolean;
   portfolioCompanyId?: string | null;
 }
 
@@ -95,6 +102,16 @@ function hasCommitteeAccess(actor: Actor, resource: PermissionResource): boolean
   return false;
 }
 
+/** Voting needs a seat on the committee that runs this review, not on another. */
+function sitsOnReviewingCommittee(
+  actor: Actor,
+  resource: PermissionResource
+): boolean {
+  return Boolean(
+    resource.committeeId && actor.committeeIds.includes(resource.committeeId)
+  );
+}
+
 function isDealVisibleToActor(
   actor: Actor,
   resource: PermissionResource
@@ -130,10 +147,18 @@ export function can(
     case "deal.reject":
     case "deal.timeline_read":
     case "review.export_decision":
+    case "review.manage":
+    case "review.waiting_read":
       return isStaff;
 
+    case "review.room":
+      return isStaff || (isMember && actor.committeeIds.length > 0);
+
+    // Only for a stage that no committee owns.
+    case "review.decide_as_staff":
+      return isStaff && resource.folderCommitteeId === null;
+
     case "deal.assign_analyst":
-    case "review.manage":
     case "deal.syndicate_lead_flag":
     case "deal.matches_alert":
     case "users.manage":
@@ -156,12 +181,18 @@ export function can(
     }
 
     case "deal.note":
-      return isStaff || (isMember && hasCommitteeAccess(actor, resource));
+      return (
+        isStaff ||
+        (isMember &&
+          !resource.conflictedOnDeal &&
+          hasCommitteeAccess(actor, resource))
+      );
 
     case "deal.note_add":
       return (
         isStaff ||
         (isMember &&
+          !resource.conflictedOnDeal &&
           Boolean(
             resource.folderCommitteeId &&
               actor.committeeIds.includes(resource.folderCommitteeId)
@@ -175,12 +206,16 @@ export function can(
     }
 
     case "review.declare_conflict":
-      return isMember && hasCommitteeAccess(actor, resource) && resource.reviewStatus === "open";
+      return (
+        isMember &&
+        sitsOnReviewingCommittee(actor, resource) &&
+        resource.reviewStatus === "open"
+      );
 
     case "review.vote":
       return (
         isMember &&
-        hasCommitteeAccess(actor, resource) &&
+        sitsOnReviewingCommittee(actor, resource) &&
         resource.reviewStatus === "open" &&
         resource.hasConflict === false
       );
@@ -190,8 +225,18 @@ export function can(
       return isStaff || (isMember && hasCommitteeAccess(actor, resource));
 
     case "review.votes_read": {
-      if (resource.reviewStatus !== "closed") return false;
-      return isStaff || (isMember && hasCommitteeAccess(actor, resource));
+      if (
+        resource.reviewStatus !== "closed" &&
+        resource.reviewStatus !== "decided"
+      ) {
+        return false;
+      }
+      return (
+        isStaff ||
+        (isMember &&
+          !resource.conflictedOnDeal &&
+          hasCommitteeAccess(actor, resource))
+      );
     }
 
     case "deal.soft_circle":

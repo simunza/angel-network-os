@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export interface MoveFolderOption {
   id: string;
   name: string;
-  type: "inbox" | "working" | "committee" | "invested" | "rejected" | "on_hold";
+  type: "inbox" | "working" | "invested" | "rejected" | "on_hold";
   visibleToMembers: boolean;
 }
 

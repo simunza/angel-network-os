@@ -87,7 +87,7 @@ export async function getDealDocumentForViewer(
     return null;
   }
 
-  const access = await loadDealAccess(networkId, doc.dealId);
+  const access = await loadDealAccess(networkId, doc.dealId, actor.id);
   if (
     !access ||
     !can(actor, "document.view", {
@@ -159,7 +159,7 @@ export async function openDealDocument(
     return null;
   }
 
-  const access = await loadDealAccess(networkId, doc.dealId);
+  const access = await loadDealAccess(networkId, doc.dealId, actor.id);
   if (
     !access ||
     !can(actor, "document.view", {

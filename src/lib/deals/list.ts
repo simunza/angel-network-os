@@ -23,7 +23,7 @@ export interface DealListFiltersInput {
 export interface DealListFolder {
   id: string;
   name: string;
-  type: "inbox" | "working" | "committee" | "invested" | "rejected" | "on_hold";
+  type: "inbox" | "working" | "invested" | "rejected" | "on_hold";
   position: number;
   visibleToMembers: boolean;
   count: number;

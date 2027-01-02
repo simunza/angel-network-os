@@ -27,7 +27,8 @@ erDiagram
     deals ||--o{ notes : has
     deals ||--o{ messages : has
     deals ||--o{ committee_reviews : "goes through"
-    committees ||--o{ committee_reviews : runs
+    folders ||--o{ committee_reviews : "decided at"
+    committees |o--o{ committee_reviews : runs
     committee_reviews ||--o{ conflict_declarations : has
     committee_reviews ||--o{ votes : has
     deals ||--o{ commitments : receives
@@ -155,7 +156,6 @@ Pending single-use sign-in links, owned by Better Auth and deleted when redeemed
 | network_id | uuid | |
 | name | text | |
 | position | integer | Display order |
-| scorecard_criteria | jsonb | List of `{ key, label, description }`, each scored 1–5 |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 
@@ -177,8 +177,9 @@ Pending single-use sign-in links, owned by Better Auth and deleted when redeemed
 | network_id | uuid | |
 | name | text | |
 | position | integer | |
-| type | enum: `inbox`, `working`, `committee`, `invested`, `rejected`, `on_hold` | |
-| committee_id | uuid, nullable | Required when type is `committee` |
+| type | enum: `inbox`, `working`, `invested`, `rejected`, `on_hold` | |
+| committee_id | uuid → committees, nullable | Who decides this stage: a committee, or staff when null (`ON DELETE RESTRICT`; allowed only when `type = 'working'`) |
+| scorecard_criteria | jsonb | List of `{ key, label, description }`, each scored 1–5; empty means no scorecard |
 | visible_to_members | boolean | Members see deals in these folders, and matching runs when a deal enters one |
 | stage_email_template | text, nullable | Key of the template offered after a move into this folder |
 | created_at | timestamptz | |
@@ -279,20 +280,26 @@ Every email sent about a deal.
 
 ### committee_reviews
 
-One round of committee consideration of a deal. A deal usually has one review per committee it passes through.
+One decision about a deal at one stage (a committee vote or a staff decision). Only one review per deal can be unfinished (`status IN ('open', 'closed')`).
 
 | Column | Type | Notes |
 | :--- | :--- | :--- |
 | id | uuid | |
 | network_id | uuid | |
-| deal_id | uuid | |
-| committee_id | uuid | |
-| status | enum: `open`, `closed` | |
-| outcome | enum: `proceed`, `hold`, `reject`, nullable | Set when closed |
+| deal_id | uuid → deals | |
+| folder_id | uuid → folders | The stage where this decision takes place (`ON DELETE RESTRICT`) |
+| committee_id | uuid → committees, nullable | Null when staff decided without a committee (`ON DELETE RESTRICT`) |
+| scorecard_criteria | jsonb | Copy of the stage's `{ key, label, description }[]` at the time of the review |
+| status | enum: `open`, `closed`, `decided`, `cancelled` | `open` → `closed` → `decided`, or `open` → `cancelled` |
+| outcome | enum: `proceed`, `hold`, `reject`, nullable | Set when decided |
 | outcome_note | text, nullable | |
+| decision_record | jsonb, nullable | Frozen snapshot captured when voting closes (and updated with `decision` when decided): `{ version: 1, companyName, stageName, committeeName, openedAt, closedAt, closedByName, decision: { outcome, note, decidedAt, decidedByName } \| null, criteria, people: [{ name, isChair, hasConflict, conflictDetails, vote: { decision, scores, comment } \| null }] }` |
 | opened_at | timestamptz | |
+| opened_by | uuid → users, nullable | |
 | closed_at | timestamptz, nullable | |
 | closed_by | uuid → users, nullable | |
+| decided_at | timestamptz, nullable | |
+| decided_by | uuid → users, nullable | |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
 

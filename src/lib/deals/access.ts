@@ -1,6 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { committeeReviews, deals, folders } from "@/db/schema";
+import {
+  committeeReviews,
+  conflictDeclarations,
+  deals,
+  folders,
+} from "@/db/schema";
 import type { PermissionResource } from "@/lib/permissions";
 
 /**
@@ -11,7 +16,8 @@ import type { PermissionResource } from "@/lib/permissions";
  */
 export async function loadDealAccess(
   networkId: string,
-  dealId: string
+  dealId: string,
+  actorId: string
 ): Promise<{
   dealId: string;
   folderId: string;
@@ -37,12 +43,25 @@ export async function loadDealAccess(
   }
 
   const reviewRows = await db
-    .select({ committeeId: committeeReviews.committeeId })
+    .select({
+      committeeId: committeeReviews.committeeId,
+      hasConflict: conflictDeclarations.hasConflict,
+    })
     .from(committeeReviews)
+    .leftJoin(
+      conflictDeclarations,
+      and(
+        eq(conflictDeclarations.reviewId, committeeReviews.id),
+        eq(conflictDeclarations.networkId, networkId),
+        eq(conflictDeclarations.userId, actorId)
+      )
+    )
     .where(
       and(
         eq(committeeReviews.networkId, networkId),
-        eq(committeeReviews.dealId, dealId)
+        eq(committeeReviews.dealId, dealId),
+        // A cancelled review gives nobody lasting access.
+        ne(committeeReviews.status, "cancelled")
       )
     );
 
@@ -53,7 +72,10 @@ export async function loadDealAccess(
       networkId,
       folderCommitteeId: deal.folderCommitteeId,
       visibleToMembers: deal.visibleToMembers,
-      reviewedCommitteeIds: reviewRows.map((row) => row.committeeId),
+      reviewedCommitteeIds: reviewRows.flatMap((row) =>
+        row.committeeId ? [row.committeeId] : []
+      ),
+      conflictedOnDeal: reviewRows.some((row) => row.hasConflict === true),
     },
   };
 }

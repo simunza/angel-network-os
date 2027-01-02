@@ -45,7 +45,6 @@ export const userStatusEnum = pgEnum("user_status", [
 export const folderTypeEnum = pgEnum("folder_type", [
   "inbox",
   "working",
-  "committee",
   "invested",
   "rejected",
   "on_hold",
@@ -71,7 +70,13 @@ export const messageStatusEnum = pgEnum("message_status", [
   "failed",
 ]);
 
-export const reviewStatusEnum = pgEnum("review_status", ["open", "closed"]);
+export const reviewStatusEnum = pgEnum("review_status", [
+  "open",
+  // Voting is over and the votes are visible. Staff still have to decide.
+  "closed",
+  "decided",
+  "cancelled",
+]);
 
 export const voteDecisionEnum = pgEnum("vote_decision", [
   "proceed",
@@ -242,9 +247,6 @@ export const committees = pgTable(
       .references(() => networks.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     position: integer("position").notNull().default(0),
-    scorecardCriteria: jsonb("scorecard_criteria")
-      .$type<ScorecardCriterion[]>()
-      .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -287,9 +289,15 @@ export const folders = pgTable(
     name: text("name").notNull(),
     position: integer("position").notNull().default(0),
     type: folderTypeEnum("type").notNull(),
+    // Who decides this stage: a committee, or staff when it is null.
     committeeId: uuid("committee_id").references(() => committees.id, {
-      onDelete: "set null",
+      onDelete: "restrict",
     }),
+    // Empty means that this stage has no scorecard.
+    scorecardCriteria: jsonb("scorecard_criteria")
+      .$type<ScorecardCriterion[]>()
+      .notNull()
+      .default([]),
     visibleToMembers: boolean("visible_to_members").notNull().default(false),
     stageEmailTemplate: text("stage_email_template"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -301,6 +309,10 @@ export const folders = pgTable(
   },
   (table) => [
     uniqueIndex("folders_network_name_idx").on(table.networkId, table.name),
+    check(
+      "folders_committee_only_on_working",
+      sql`${table.committeeId} IS NULL OR ${table.type} = 'working'`
+    ),
   ]
 );
 
@@ -513,34 +525,93 @@ export const messages = pgTable("messages", {
     .notNull(),
 });
 
-export const committeeReviews = pgTable("committee_reviews", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  networkId: uuid("network_id")
-    .notNull()
-    .references(() => networks.id, { onDelete: "cascade" }),
-  dealId: uuid("deal_id")
-    .notNull()
-    .references(() => deals.id, { onDelete: "cascade" }),
-  committeeId: uuid("committee_id")
-    .notNull()
-    .references(() => committees.id, { onDelete: "cascade" }),
-  status: reviewStatusEnum("status").notNull().default("open"),
-  outcome: voteDecisionEnum("outcome"),
-  outcomeNote: text("outcome_note"),
-  openedAt: timestamp("opened_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-  closedAt: timestamp("closed_at", { withTimezone: true }),
-  closedBy: uuid("closed_by").references(() => users.id, {
-    onDelete: "set null",
-  }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-});
+/** Who voted for what, frozen when voting closes. The decision is added later. */
+export interface DecisionRecord {
+  version: 1;
+  companyName: string;
+  stageName: string;
+  /** Null when staff decided. */
+  committeeName: string | null;
+  openedAt: string;
+  closedAt: string;
+  closedByName: string;
+  /** Null until staff record the outcome. */
+  decision: {
+    outcome: "proceed" | "hold" | "reject";
+    note: string | null;
+    decidedAt: string;
+    decidedByName: string;
+  } | null;
+  criteria: ScorecardCriterion[];
+  people: Array<{
+    name: string;
+    isChair: boolean;
+    /** Null when this person never answered the conflict question. */
+    hasConflict: boolean | null;
+    conflictDetails: string | null;
+    vote: {
+      decision: "proceed" | "hold" | "reject";
+      scores: Record<string, number>;
+      comment: string | null;
+    } | null;
+  }>;
+}
+
+/**
+ * One decision about a deal at one stage. committee_id is null when staff
+ * decided without a committee vote.
+ */
+export const committeeReviews = pgTable(
+  "committee_reviews",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    networkId: uuid("network_id")
+      .notNull()
+      .references(() => networks.id, { onDelete: "cascade" }),
+    dealId: uuid("deal_id")
+      .notNull()
+      .references(() => deals.id, { onDelete: "cascade" }),
+    folderId: uuid("folder_id")
+      .notNull()
+      .references(() => folders.id, { onDelete: "restrict" }),
+    committeeId: uuid("committee_id").references(() => committees.id, {
+      onDelete: "restrict",
+    }),
+    // Copied from the stage, so later edits don't change what was scored.
+    scorecardCriteria: jsonb("scorecard_criteria")
+      .$type<ScorecardCriterion[]>()
+      .notNull(),
+    status: reviewStatusEnum("status").notNull().default("open"),
+    outcome: voteDecisionEnum("outcome"),
+    outcomeNote: text("outcome_note"),
+    decisionRecord: jsonb("decision_record").$type<DecisionRecord>(),
+    openedAt: timestamp("opened_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    openedBy: uuid("opened_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedBy: uuid("closed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: uuid("decided_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("committee_reviews_one_active_per_deal_idx")
+      .on(table.dealId)
+      .where(sql`${table.status} IN ('open', 'closed')`),
+  ]
+);
 
 export const conflictDeclarations = pgTable(
   "conflict_declarations",

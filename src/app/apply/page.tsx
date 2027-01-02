@@ -1,13 +1,14 @@
 import { Suspense } from "react";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db";
-import { committees, networkSettings } from "@/db/schema";
+import { networkSettings } from "@/db/schema";
 import { resolvePublicNetwork } from "@/lib/auth/tenant";
 import {
   CONSENT_FALLBACK_TEXT,
   renderConsentParagraphs,
 } from "@/lib/consent/render";
+import { formatReviewers, loadReviewerNames } from "@/lib/consent/reviewers";
 import { getEnv } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import { parseNetworkSettings } from "@/lib/settings/schema";
@@ -30,17 +31,13 @@ async function ApplyContent() {
     );
   }
 
-  const [[settingsRow], committeeRows] = await Promise.all([
+  const [[settingsRow], reviewerNames] = await Promise.all([
     db
       .select()
       .from(networkSettings)
       .where(eq(networkSettings.networkId, network.id))
       .limit(1),
-    db
-      .select({ name: committees.name })
-      .from(committees)
-      .where(eq(committees.networkId, network.id))
-      .orderBy(asc(committees.position)),
+    loadReviewerNames(db, network.id),
   ]);
 
   const settings = parseNetworkSettings(settingsRow?.settings ?? {});
@@ -59,15 +56,13 @@ async function ApplyContent() {
     );
   }
 
-  const committeeNames =
-    committeeRows.length > 0
-      ? committeeRows.map((c) => c.name).join(", ")
-      : "review committees";
-
   const consentParagraphs = renderConsentParagraphs({
     consentText: settingsRow?.consentText ?? CONSENT_FALLBACK_TEXT,
     networkName: network.name,
-    committeeNames,
+    committeeNames: formatReviewers(
+      reviewerNames,
+      settings.identity.defaultLocale
+    ),
     storageProvider: env.STORAGE_PROVIDER_LABEL,
     storageLocation: env.STORAGE_LOCATION_LABEL,
     retentionMonths: settings.consent.retentionMonths,

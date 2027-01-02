@@ -1,8 +1,7 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import {
-  committees,
   deals,
   documents,
   emailTemplates,
@@ -17,6 +16,7 @@ import {
   CONSENT_FALLBACK_TEXT,
   renderConsentParagraphs,
 } from "@/lib/consent/render";
+import { formatReviewers, loadReviewerNames } from "@/lib/consent/reviewers";
 import { buildIntakeSchema } from "@/lib/deals/intake";
 import { deliverMessage } from "@/lib/email/deliver";
 import { renderTemplate } from "@/lib/email/templates";
@@ -104,15 +104,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   ) {
     // Send the wording the founder must now agree to, so the form can show
     // it and ask for a fresh tick without losing what was already typed.
-    const committeeRows = await db
-      .select({ name: committees.name })
-      .from(committees)
-      .where(eq(committees.networkId, network.id))
-      .orderBy(asc(committees.position));
-    const committeeNames =
-      committeeRows.length > 0
-        ? committeeRows.map((row) => row.name).join(", ")
-        : "review committees";
+    const committeeNames = formatReviewers(
+      await loadReviewerNames(db, network.id),
+      settings.identity.defaultLocale
+    );
     const env = getEnv();
     const paragraphs = renderConsentParagraphs({
       consentText: settingsRow?.consentText ?? CONSENT_FALLBACK_TEXT,

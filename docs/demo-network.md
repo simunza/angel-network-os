@@ -16,7 +16,7 @@ Never replace these records with real data, even temporarily.
 | Reporting cycle | Quarterly |
 | Intake | Open |
 
-Folders, in order: Inbox → Screening → Pipeline Committee Vote → Due Diligence → Investment Committee → Invested / Rejected / On Hold. Pipeline Committee Vote is linked to the Pipeline Committee (and `shortlisted` email template), and Investment Committee to the Investment Committee. Invested links to `invested`, and Rejected links to `rejected`. Only the Investment Committee folder is visible to members.
+Folders, in order: Inbox → Screening → Pipeline Committee Vote → Pitch Day → Due Diligence → Investment Committee → Invested / Rejected / On Hold. Pipeline Committee Vote is decided by the Pipeline Committee (5-criterion scorecard, `shortlisted` email template), and Investment Committee by the Investment Committee (5-criterion scorecard). Screening is decided by staff (3-criterion scorecard: Mandate, Team, Readiness). Pitch Day (`invited_to_pitch` email template) and Due Diligence are decided by staff with no scorecard. Invested links to `invested`, and Rejected links to `rejected`. Pitch Day and Investment Committee are visible to members. Lakeside's committees are an example: other networks can configure different committees, or none at all (staff-only).
 
 Rejection reasons: Too early, Valuation, Outside mandate, Incomplete information, Other.
 
@@ -74,6 +74,7 @@ At least one deal sits in every folder, and the set covers every currency and in
 | ClinicQ | Health | Seed | USD 80,000 | Equity | Screening | Missing financial statements. |
 | CargoConnect | Logistics | Seed | KES 6,000,000 | Revenue-Share / Royalty | Pipeline Committee Vote | Vote open. Joseph has declared a conflict. |
 | LearnLite | Education | Pre-seed | ZMW 300,000 | Debt | Pipeline Committee Vote | Two of three votes cast. |
+| HarvestBox | Agritech | Seed | USD 90,000 | Equity | Pitch Day | Visible to members; staff decide with no scorecard. |
 | GreenBrick | Manufacturing | Series A | USD 500,000 | Equity | Due Diligence | Deck and financials uploaded. |
 | FarmLedger | Agritech | Seed | USD 120,000 | SAFE | Investment Committee | Soft-circles total USD 85,000 of 120,000. Ruth is syndicate lead. |
 | ShopMtaa | Retail | Pre-seed | KES 2,500,000 | Equity | On Hold | Waiting for audited accounts. |

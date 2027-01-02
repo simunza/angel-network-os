@@ -37,7 +37,7 @@ export interface DealDetailBase {
   companyName: string;
   folderId: string;
   folderName: string;
-  folderType: "inbox" | "working" | "committee" | "invested" | "rejected" | "on_hold";
+  folderType: "inbox" | "working" | "invested" | "rejected" | "on_hold";
   askAmount: string;
   currency: string;
   sector: string;
@@ -63,7 +63,7 @@ export type DealDetail = DealDetailBase | StaffDealDetail;
 export interface DealMoveFolderOption {
   id: string;
   name: string;
-  type: "inbox" | "working" | "committee" | "invested" | "rejected" | "on_hold";
+  type: "inbox" | "working" | "invested" | "rejected" | "on_hold";
   visibleToMembers: boolean;
 }
 
@@ -98,7 +98,7 @@ export async function getDeal(
   }
 
   const networkId = actor.networkId;
-  const access = await loadDealAccess(networkId, dealId);
+  const access = await loadDealAccess(networkId, dealId, actor.id);
   if (!access || !can(actor, "deal.view", access.resource)) {
     return null;
   }

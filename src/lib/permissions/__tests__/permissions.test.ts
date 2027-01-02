@@ -162,7 +162,7 @@ describe("RBAC permissions", () => {
     };
 
     expect(can(admin, "review.manage", { networkId: NET_A })).toBe(true);
-    expect(can(analyst, "review.manage", { networkId: NET_A })).toBe(false);
+    expect(can(analyst, "review.manage", { networkId: NET_A })).toBe(true);
 
     expect(can(committeeMember, "review.vote", openReview)).toBe(true);
     expect(
@@ -173,10 +173,47 @@ describe("RBAC permissions", () => {
     ).toBe(false);
     expect(can(admin, "review.vote", openReview)).toBe(false);
 
+    // Access to the deal through another committee isn't a seat on this one.
+    const elsewhere = {
+      ...openReview,
+      committeeId: COMM_INV,
+      folderCommitteeId: COMM_PIPE,
+      reviewedCommitteeIds: [COMM_PIPE],
+    };
+    expect(can(committeeMember, "review.vote", elsewhere)).toBe(false);
+    expect(can(committeeMember, "review.declare_conflict", elsewhere)).toBe(false);
+
+    // A declared conflict hides votes and notes on the whole deal.
+    const conflicted = {
+      ...openReview,
+      reviewStatus: "closed" as const,
+      folderCommitteeId: COMM_PIPE,
+      conflictedOnDeal: true,
+    };
+    for (const action of ["review.votes_read", "deal.note", "deal.note_add"] as const) {
+      expect(can(committeeMember, action, conflicted)).toBe(false);
+      expect(
+        can(committeeMember, action, { ...conflicted, conflictedOnDeal: false })
+      ).toBe(true);
+    }
+
+    const staffStage = { networkId: NET_A, folderCommitteeId: null };
+    expect(can(analyst, "review.decide_as_staff", staffStage)).toBe(true);
+    expect(can(committeeMember, "review.decide_as_staff", staffStage)).toBe(false);
+    expect(can(analyst, "review.decide_as_staff", { networkId: NET_A })).toBe(false);
+    expect(can(committeeMember, "review.room", { networkId: NET_A })).toBe(true);
+    expect(can(regularMember, "review.room", { networkId: NET_A })).toBe(false);
+
     expect(can(admin, "review.votes_read", openReview)).toBe(false);
     expect(
       can(admin, "review.votes_read", { ...openReview, reviewStatus: "closed" })
     ).toBe(true);
+    expect(
+      can(admin, "review.votes_read", { ...openReview, reviewStatus: "decided" })
+    ).toBe(true);
+    expect(
+      can(admin, "review.votes_read", { ...openReview, reviewStatus: "cancelled" })
+    ).toBe(false);
     expect(can(committeeMember, "review.conflicts_read", openReview)).toBe(true);
 
     expect(
