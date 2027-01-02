@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { AssignDealForm } from "@/components/deals/assign-deal-form";
 import { DealEmailComposer } from "@/components/deals/deal-email-composer";
 import { DealNotes } from "@/components/deals/deal-notes";
+import { DealReviews } from "@/components/deals/deal-reviews";
 import { MoveDealDialog } from "@/components/deals/move-deal-dialog";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -51,6 +52,10 @@ async function DealDetailContent({
   const {
     deal,
     documents,
+    documentsHeldBack,
+    reviews,
+    currentStageCommittee,
+    stageDecisionSuggestion,
     notes,
     timeline,
     permissions,
@@ -342,6 +347,134 @@ async function DealDetailContent({
           </Card>
         ) : null}
 
+        {/* Decision / Committee reviews (staff + committees with access) */}
+        {permissions.canReadReviews ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("reviews.heading")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {stageDecisionSuggestion && permissions.canMove ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                  <p className="text-sm font-medium text-foreground">
+                    {t("reviews.suggestionPrefix", {
+                      outcome: t(
+                        `reviews.decisions.${stageDecisionSuggestion.outcome}`
+                      ),
+                    })}
+                  </p>
+                  <MoveDealDialog
+                    dealId={deal.id}
+                    companyName={deal.companyName}
+                    currentFolderId={deal.folderId}
+                    folders={moveFolders}
+                    rejectionReasons={rejectionReasons}
+                    initialFolderId={stageDecisionSuggestion.folderId ?? undefined}
+                    triggerLabel={
+                      stageDecisionSuggestion.folderName
+                        ? t("reviews.suggestionMoveTo", {
+                            folder: stageDecisionSuggestion.folderName,
+                          })
+                        : undefined
+                    }
+                    buttonVariant="default"
+                    clearEmailParamOnMove
+                    labels={moveLabels}
+                  />
+                </div>
+              ) : null}
+              <DealReviews
+                dealId={deal.id}
+                currentFolderId={deal.folderId}
+                reviews={reviews}
+                currentStageCommittee={currentStageCommittee}
+                canManage={permissions.canManageReviews}
+                conflictBlocksDocuments={networkSettings.conflictBlocksDocuments}
+                labels={{
+                  noReviewsYet: t("reviews.noReviewsYet"),
+                  votesCast: t("reviews.votesCast"),
+                  openVoteButton: t("reviews.openVoteButton"),
+                  openingVoteButton: t("reviews.openingVoteButton"),
+                  openVoteCommitteeInfo: t("reviews.openVoteCommitteeInfo"),
+                  openVoteDocumentsHint: t("reviews.openVoteDocumentsHint"),
+                  waitingForHeading: t("reviews.waitingForHeading"),
+                  waitingForNone: t("reviews.waitingForNone"),
+                  conflictsHeading: t("reviews.conflictsHeading"),
+                  noConflicts: t("reviews.noConflicts"),
+                  conflictQuestion: t("reviews.conflictQuestion"),
+                  conflictNo: t("reviews.conflictNo"),
+                  conflictYes: t("reviews.conflictYes"),
+                  conflictDetailsLabel: t("reviews.conflictDetailsLabel"),
+                  conflictDetailsPlaceholder: t(
+                    "reviews.conflictDetailsPlaceholder"
+                  ),
+                  conflictWarnBase: t("reviews.conflictWarnBase"),
+                  conflictWarnDocuments: t("reviews.conflictWarnDocuments"),
+                  conflictSaveButton: t("reviews.conflictSaveButton"),
+                  conflictSavingButton: t("reviews.conflictSavingButton"),
+                  conflictChangeButton: t("reviews.conflictChangeButton"),
+                  conflictDeclaredBadge: t("reviews.conflictDeclaredBadge"),
+                  conflictClearedBadge: t("reviews.conflictClearedBadge"),
+                  scorecardPreviewHeading: t("reviews.scorecardPreviewHeading"),
+                  voteSecrecyNotice: t("reviews.voteSecrecyNotice"),
+                  voteDecisionLabel: t("reviews.voteDecisionLabel"),
+                  voteCommentLabel: t("reviews.voteCommentLabel"),
+                  voteCommentPlaceholder: t("reviews.voteCommentPlaceholder"),
+                  voteSubmitButton: t("reviews.voteSubmitButton"),
+                  voteUpdateButton: t("reviews.voteUpdateButton"),
+                  voteSavingButton: t("reviews.voteSavingButton"),
+                  voteSavedNotice: t("reviews.voteSavedNotice"),
+                  yourVoteHeading: t("reviews.yourVoteHeading"),
+                  closeVoteButton: t("reviews.closeVoteButton"),
+                  closingVoteButton: t("reviews.closingVoteButton"),
+                  closeDialogTitle: t("reviews.closeDialogTitle"),
+                  closeDialogBody: t("reviews.closeDialogBody"),
+                  closeDialogWaiting: t("reviews.closeDialogWaiting"),
+                  closeDialogConfirm: t("reviews.closeDialogConfirm"),
+                  cancelVoteButton: t("reviews.cancelVoteButton"),
+                  cancellingVoteButton: t("reviews.cancellingVoteButton"),
+                  cancelDialogTitle: t("reviews.cancelDialogTitle"),
+                  cancelDialogBody: t("reviews.cancelDialogBody"),
+                  cancelDialogConfirm: t("reviews.cancelDialogConfirm"),
+                  dialogCancel: t("reviews.dialogCancel"),
+                  formCancel: t("reviews.formCancel"),
+                  recordOutcomeHeading: t("reviews.recordOutcomeHeading"),
+                  recordOutcomeLabel: t("reviews.recordOutcomeLabel"),
+                  recordOutcomeNoteLabel: t("reviews.recordOutcomeNoteLabel"),
+                  recordOutcomeNotePlaceholder: t(
+                    "reviews.recordOutcomeNotePlaceholder"
+                  ),
+                  recordOutcomeSubmit: t("reviews.recordOutcomeSubmit"),
+                  recordOutcomeSaving: t("reviews.recordOutcomeSaving"),
+                  waitingForOutcome: t("reviews.waitingForOutcome"),
+                  averagesHeading: t("reviews.averagesHeading"),
+                  averageScore: t("reviews.averageScore"),
+                  votesHeading: t("reviews.votesHeading"),
+                  noVotesCast: t("reviews.noVotesCast"),
+                  didNotVoteHeading: t("reviews.didNotVoteHeading"),
+                  chairBadge: t("reviews.chairBadge"),
+                  outcomeLabel: t("reviews.outcomeLabel"),
+                  pastDecisionsHeading: t("reviews.pastDecisionsHeading"),
+                  decisions: {
+                    proceed: t("reviews.decisions.proceed"),
+                    hold: t("reviews.decisions.hold"),
+                    reject: t("reviews.decisions.reject"),
+                  },
+                  statuses: {
+                    open: t("reviews.statuses.open"),
+                    closed: t("reviews.statuses.closed"),
+                    decided: t("reviews.statuses.decided"),
+                    cancelled: t("reviews.statuses.cancelled"),
+                  },
+                  connectionError: t("deals.actions.connectionError"),
+                }}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+
         {/* Documents */}
         <Card>
           <CardHeader>
@@ -349,11 +482,41 @@ async function DealDetailContent({
               {t("deals.documentsHeading")}
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            {documents.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("deals.noDocuments")}
+          <CardContent className="space-y-3">
+            {documentsHeldBack === "unanswered" ? (
+              <p
+                role="status"
+                className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground"
+              >
+                {reviews.some((r) => r.status === "open" && r.canDeclare) ? (
+                  <>
+                    {t("reviews.documentsHeldBack.unansweredCanDeclare")}{" "}
+                    <a
+                      href="#conflict-question"
+                      className="font-medium underline underline-offset-4"
+                    >
+                      {t("reviews.documentsHeldBack.unansweredLink")}
+                    </a>
+                  </>
+                ) : (
+                  t("reviews.documentsHeldBack.unansweredCannotDeclare")
+                )}
               </p>
+            ) : documentsHeldBack === "conflict" ? (
+              <p
+                role="status"
+                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground"
+              >
+                {t("reviews.documentsHeldBack.conflict")}
+              </p>
+            ) : null}
+
+            {documents.length === 0 ? (
+              documentsHeldBack ? null : (
+                <p className="text-sm text-muted-foreground">
+                  {t("deals.noDocuments")}
+                </p>
+              )
             ) : (
               <ul className="divide-y divide-border">
                 {documents.map((doc) => (
@@ -466,7 +629,21 @@ async function DealDetailContent({
                                       name: entry.newAssigneeName,
                                     })
                                   : t("deals.actions.timelineUnassigned")
-                                : entry.subject}
+                                : entry.kind === "review_opened"
+                                  ? t("deals.actions.timelineReviewOpened")
+                                  : entry.kind === "review_closed"
+                                    ? t("deals.actions.timelineReviewClosed")
+                                    : entry.kind === "review_decided"
+                                      ? t("deals.actions.timelineReviewDecided", {
+                                          outcome: entry.outcome
+                                            ? t(`reviews.decisions.${entry.outcome}`)
+                                            : "—",
+                                        })
+                                      : entry.kind === "review_cancelled"
+                                        ? t(
+                                            "deals.actions.timelineReviewCancelled"
+                                          )
+                                        : entry.subject}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <span>{entry.actorLabel}</span>

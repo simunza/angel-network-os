@@ -60,6 +60,11 @@ export interface PermissionResource {
   reviewStatus?: ReviewStatus;
   /** The actor's own answer in this review. Undefined when not answered. */
   hasConflict?: boolean;
+  /**
+   * What the conflict rule says about this deal's documents, for committee
+   * members. Missing means "unanswered", so a caller that forgets it is refused.
+   */
+  documentAccess?: "open" | "unanswered" | "conflict";
   /** The actor has declared a conflict in any review of this deal. */
   conflictedOnDeal?: boolean;
   portfolioCompanyId?: string | null;
@@ -173,7 +178,13 @@ export function can(
     case "document.view": {
       if (isStaff) return true;
       if (!isMember) return false;
-      if (hasCommitteeAccess(actor, resource)) return true;
+      if (resource.documentAccess === "conflict") return false;
+      if (
+        resource.documentAccess === "open" &&
+        hasCommitteeAccess(actor, resource)
+      ) {
+        return true;
+      }
       if (resource.visibleToMembers) {
         return resource.documentKind === "deck";
       }

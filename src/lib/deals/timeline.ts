@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { auditLogs, folders, messages, notes, users } from "@/db/schema";
 import { t } from "@/lib/i18n";
 import { can, type Actor, type PermissionResource } from "@/lib/permissions";
+import type { Decision } from "@/lib/reviews/outcome";
 
 export interface DealNoteItem {
   id: string;
@@ -41,6 +42,31 @@ export type DealTimelineEntry =
       actorLabel: string;
       subject: string;
       status: "queued" | "sent" | "failed";
+      occurredAt: Date;
+    }
+  | {
+      id: string;
+      kind: "review_opened";
+      actorLabel: string;
+      occurredAt: Date;
+    }
+  | {
+      id: string;
+      kind: "review_closed";
+      actorLabel: string;
+      occurredAt: Date;
+    }
+  | {
+      id: string;
+      kind: "review_decided";
+      actorLabel: string;
+      outcome: Decision | null;
+      occurredAt: Date;
+    }
+  | {
+      id: string;
+      kind: "review_cancelled";
+      actorLabel: string;
       occurredAt: Date;
     };
 
@@ -110,6 +136,10 @@ export async function listDealTimeline(
             "deal.submitted",
             "deal.moved",
             "deal.assigned",
+            "review.opened",
+            "review.closed",
+            "review.decided",
+            "review.cancelled",
           ])
         )
       )
@@ -197,6 +227,42 @@ export async function listDealTimeline(
         kind: "assigned",
         actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
         newAssigneeName: nextId ? (assigneeNameById.get(nextId) ?? null) : null,
+        occurredAt: row.createdAt,
+      });
+    } else if (row.action === "review.opened") {
+      entries.push({
+        id: `audit-${row.id}`,
+        kind: "review_opened",
+        actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
+        occurredAt: row.createdAt,
+      });
+    } else if (row.action === "review.closed") {
+      entries.push({
+        id: `audit-${row.id}`,
+        kind: "review_closed",
+        actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
+        occurredAt: row.createdAt,
+      });
+    } else if (row.action === "review.decided") {
+      const rawOutcome = row.metadata?.outcome;
+      const outcome: Decision | null =
+        rawOutcome === "proceed" ||
+        rawOutcome === "hold" ||
+        rawOutcome === "reject"
+          ? rawOutcome
+          : null;
+      entries.push({
+        id: `audit-${row.id}`,
+        kind: "review_decided",
+        actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
+        outcome,
+        occurredAt: row.createdAt,
+      });
+    } else if (row.action === "review.cancelled") {
+      entries.push({
+        id: `audit-${row.id}`,
+        kind: "review_cancelled",
+        actorLabel: row.actorName ?? t("deals.actions.actorStaff"),
         occurredAt: row.createdAt,
       });
     }

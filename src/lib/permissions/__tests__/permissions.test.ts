@@ -122,8 +122,21 @@ describe("RBAC permissions", () => {
       can(regularMember, "document.view", { ...visibleDeal, documentKind: "financials" })
     ).toBe(false);
     expect(
-      can(committeeMember, "document.view", { ...pipelineDeal, documentKind: "financials" })
+      can(committeeMember, "document.view", {
+        ...pipelineDeal,
+        documentKind: "financials",
+        documentAccess: "open",
+      })
     ).toBe(true);
+    for (const documentAccess of ["unanswered", "conflict", undefined] as const) {
+      const financials = {
+        ...pipelineDeal,
+        documentKind: "financials" as const,
+        documentAccess,
+      };
+      expect(can(committeeMember, "document.view", financials)).toBe(false);
+      expect(can(analyst, "document.view", financials)).toBe(true);
+    }
 
     expect(canSeeFounderContact(admin, NET_A)).toBe(true);
     expect(canSeeFounderContact(analyst, NET_A)).toBe(true);

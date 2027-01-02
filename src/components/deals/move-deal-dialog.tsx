@@ -21,6 +21,9 @@ export interface MoveDealDialogProps {
   folders: MoveFolderOption[];
   rejectionReasons: string[];
   buttonSize?: "sm" | "default";
+  buttonVariant?: "outline" | "default";
+  initialFolderId?: string;
+  triggerLabel?: string;
   clearEmailParamOnMove?: boolean;
   labels: {
     trigger: string;
@@ -48,6 +51,9 @@ export function MoveDealDialog({
   folders,
   rejectionReasons,
   buttonSize = "default",
+  buttonVariant = "outline",
+  initialFolderId = "",
+  triggerLabel,
   clearEmailParamOnMove = false,
   labels,
 }: MoveDealDialogProps) {
@@ -57,7 +63,7 @@ export function MoveDealDialog({
   const folderSelectId = useId();
   const reasonSelectId = useId();
 
-  const [selectedFolderId, setSelectedFolderId] = useState("");
+  const [selectedFolderId, setSelectedFolderId] = useState(initialFolderId);
   const [selectedReason, setSelectedReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<DealActionErrorCode | null>(null);
@@ -69,7 +75,11 @@ export function MoveDealDialog({
   const showsMembersWarning = Boolean(selectedFolder?.visibleToMembers);
 
   function openDialog() {
-    setSelectedFolderId("");
+    const validInitial =
+      initialFolderId && targetFolders.some((f) => f.id === initialFolderId)
+        ? initialFolderId
+        : "";
+    setSelectedFolderId(validInitial);
     setSelectedReason("");
     setError(null);
     setErrorCode(null);
@@ -124,12 +134,12 @@ export function MoveDealDialog({
         type="button"
         onClick={openDialog}
         className={cn(
-          buttonVariants({ variant: "outline", size: buttonSize }),
+          buttonVariants({ variant: buttonVariant, size: buttonSize }),
           buttonSize === "sm" ? "h-8 px-2.5" : "min-h-9 px-3",
           "cursor-pointer"
         )}
       >
-        {labels.trigger}
+        {triggerLabel ?? labels.trigger}
       </button>
 
       <dialog

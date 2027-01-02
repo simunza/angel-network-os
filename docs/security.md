@@ -28,7 +28,7 @@ Founder access *(planned)* comes from a row in `deal_founders`, not only from th
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | See the pipeline (all folders) | ✓ | ✓ | | | |
 | See a deal's details | ✓ | ✓ | Committee, Visible | Visible | |
-| See a deal's documents | ✓ | ✓ | Committee (all kinds), Visible (`deck` only) | Visible (`deck` only) | |
+| See a deal's documents | ✓ | ✓ | Committee (all kinds once conflict = no, or always when conflict rule is off; none if conflicted when rule is on), Visible (`deck` only) | Visible (`deck` only) | |
 | Move a deal between folders | ✓ | ✓ | | | |
 | Reject a deal (with a reason) | ✓ | ✓ | | | |
 | Assign an analyst to a deal | ✓ | | | | |
@@ -92,6 +92,7 @@ Founders see their company name, the date they applied, the questions sent to th
 
 - The storage bucket is private. No document has a public URL.
 - To open a document, the server checks the permission above, then returns a signed link that expires after `STORAGE_SIGNED_URL_TTL` seconds (5 minutes by default). Each opening is written to the audit log as `document.viewed`.
+- By default (`reviews.conflictBlocksDocuments = true`), committee members must declare no conflict of interest in an open vote before they can read a deal's documents (and declaring a conflict in any vote on that deal hides all of its documents, including the deck). Staff always see all documents. This rule can be switched off per network in settings.
 - Storage keys are random and contain no company or file names.
 - Uploads are checked by magic bytes and content type, not only file extension. Decks and reports must be PDFs; financial statements may also be spreadsheets. The size limit is 25 MB.
 - Every page of the platform sends `X-Robots-Tag: noindex, nofollow`, and `robots.txt` disallows everything. The public application form is the only page meant to be linked from outside, and it is also not indexed.

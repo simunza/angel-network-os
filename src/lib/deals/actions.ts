@@ -1,7 +1,14 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { deals, folders, networkSettings, notes, users } from "@/db/schema";
+import {
+  committeeReviews,
+  deals,
+  folders,
+  networkSettings,
+  notes,
+  users,
+} from "@/db/schema";
 import { writeAuditLog } from "@/lib/audit";
 import { loadDealAccess } from "@/lib/deals/access";
 import { authorize, can, ForbiddenError, type Actor } from "@/lib/permissions";
@@ -18,7 +25,8 @@ export type DealActionErrorCode =
   | "reason_required"
   | "reason_not_allowed"
   | "invalid_reason"
-  | "conflict";
+  | "conflict"
+  | "review_open";
 
 export class DealActionError extends Error {
   readonly code: DealActionErrorCode;
@@ -228,7 +236,8 @@ export async function moveDeal(
         })
         .from(deals)
         .where(and(eq(deals.networkId, networkId), eq(deals.id, input.dealId)))
-        .limit(1),
+        .limit(1)
+        .for("update"),
       tx
         .select({
           id: folders.id,
@@ -256,6 +265,21 @@ export async function moveDeal(
     const targetFolder = targetFolderRow[0];
     if (!targetFolder) {
       throw new DealActionError("invalid_folder", "Target folder not found");
+    }
+
+    const [activeReview] = await tx
+      .select({ id: committeeReviews.id })
+      .from(committeeReviews)
+      .where(
+        and(
+          eq(committeeReviews.networkId, networkId),
+          eq(committeeReviews.dealId, deal.id),
+          inArray(committeeReviews.status, ["open", "closed"])
+        )
+      )
+      .limit(1);
+    if (activeReview) {
+      throw new DealActionError("review_open", "Finish the vote first");
     }
 
     const settings = parseNetworkSettings(settingsRow[0]?.settings);

@@ -93,6 +93,14 @@ export const networkSettingsSchema = z.object({
       intakeClosedMessage: "Applications are currently closed. Please check back soon.",
       rejectionReasons: [...DEFAULT_REJECTION_REASONS],
     }),
+  reviews: z
+    .object({
+      // Committee members see a deal's documents only after they declare no conflict.
+      conflictBlocksDocuments: z.boolean().default(true),
+    })
+    .default({
+      conflictBlocksDocuments: true,
+    }),
   members: z
     .object({
       softCircleNamesVisibleByDefault: z.boolean().default(false),
