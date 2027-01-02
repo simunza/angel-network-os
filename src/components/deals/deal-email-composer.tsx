@@ -79,6 +79,8 @@ export function DealEmailComposer({
     useState(false);
   const [isSending, startSending] = useTransition();
 
+  const locked = isSending || awaitingSendConfirmation;
+
   const loadSeqRef = useRef(0);
   const lastCommittedRef = useRef<CommittedDraft>({
     templateKey: initialPrepared?.templateKey ?? "",
@@ -105,7 +107,7 @@ export function DealEmailComposer({
 
   const loadTemplate = useCallback(
     async (templateKey: string) => {
-      if (awaitingSendConfirmation) return;
+      if (locked) return;
       const seq = ++loadSeqRef.current;
       setSelectedTemplate(templateKey);
       setError(null);
@@ -166,12 +168,14 @@ export function DealEmailComposer({
         }
       }
     },
-    [awaitingSendConfirmation, dealId, labels.connectionError]
+    [locked, dealId, labels.connectionError]
   );
 
   function handleOpen() {
     setOpen(true);
-    setError(null);
+    if (!awaitingSendConfirmation) {
+      setError(null);
+    }
     setSuccess(null);
     if (!selectedTemplate && allowedTemplates.length === 1) {
       void loadTemplate(allowedTemplates[0]);
@@ -218,8 +222,6 @@ export function DealEmailComposer({
           setAwaitingSendConfirmation(true);
           setError(res.error ?? null);
         } else {
-          // Validation or permission error before queueing: allow editing again.
-          setAwaitingSendConfirmation(false);
           setError(res.error ?? null);
         }
       } catch {
@@ -283,7 +285,7 @@ export function DealEmailComposer({
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <input type="hidden" name="dealId" value={dealId} />
         <input type="hidden" name="messageId" value={messageId} />
-        {awaitingSendConfirmation ? (
+        {locked ? (
           <input type="hidden" name="templateKey" value={selectedTemplate} />
         ) : null}
 
@@ -296,10 +298,10 @@ export function DealEmailComposer({
           </label>
           <select
             id={templateSelectId}
-            name={awaitingSendConfirmation ? undefined : "templateKey"}
+            name={locked ? undefined : "templateKey"}
             value={selectedTemplate}
             onChange={(e) => void loadTemplate(e.target.value)}
-            disabled={awaitingSendConfirmation}
+            disabled={locked}
             required
             className="h-9 w-full rounded-lg border border-input bg-background px-2.5 py-1 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-muted/50 disabled:text-muted-foreground"
           >
@@ -333,10 +335,10 @@ export function DealEmailComposer({
                 type="text"
                 maxLength={200}
                 required
-                readOnly={awaitingSendConfirmation}
+                readOnly={locked}
                 value={subject}
                 onChange={(e) => {
-                  if (!awaitingSendConfirmation) {
+                  if (!locked) {
                     updateDraftSubject(e.target.value);
                   }
                 }}
@@ -357,10 +359,10 @@ export function DealEmailComposer({
                 rows={7}
                 maxLength={10000}
                 required
-                readOnly={awaitingSendConfirmation}
+                readOnly={locked}
                 value={body}
                 onChange={(e) => {
-                  if (!awaitingSendConfirmation) {
+                  if (!locked) {
                     updateDraftBody(e.target.value);
                   }
                 }}
