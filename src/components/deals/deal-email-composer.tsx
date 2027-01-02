@@ -3,10 +3,12 @@
 import {
   useCallback,
   useId,
+  useRef,
   useState,
   useTransition,
   type FormEvent,
 } from "react";
+import { useRouter } from "next/navigation";
 import { Mail } from "lucide-react";
 import {
   prepareDealEmailAction,
@@ -39,7 +41,15 @@ interface DealEmailComposerProps {
     sendButton: string;
     sendingButton: string;
     connectionError: string;
+    sendConnectionError: string;
   };
+}
+
+interface CommittedDraft {
+  templateKey: string;
+  subject: string;
+  body: string;
+  messageId: string;
 }
 
 export function DealEmailComposer({
@@ -50,6 +60,7 @@ export function DealEmailComposer({
   templateLabels,
   labels,
 }: DealEmailComposerProps) {
+  const router = useRouter();
   const templateSelectId = useId();
   const subjectInputId = useId();
   const bodyTextareaId = useId();
@@ -66,32 +77,90 @@ export function DealEmailComposer({
   const [success, setSuccess] = useState<string | null>(null);
   const [isSending, startSending] = useTransition();
 
+  const loadSeqRef = useRef(0);
+  const lastCommittedRef = useRef<CommittedDraft>({
+    templateKey: initialPrepared?.templateKey ?? "",
+    subject: initialPrepared?.subject ?? "",
+    body: initialPrepared?.body ?? "",
+    messageId,
+  });
+
+  const updateDraftSubject = useCallback((nextSubject: string) => {
+    setSubject(nextSubject);
+    lastCommittedRef.current = {
+      ...lastCommittedRef.current,
+      subject: nextSubject,
+    };
+  }, []);
+
+  const updateDraftBody = useCallback((nextBody: string) => {
+    setBody(nextBody);
+    lastCommittedRef.current = {
+      ...lastCommittedRef.current,
+      body: nextBody,
+    };
+  }, []);
+
   const loadTemplate = useCallback(
     async (templateKey: string) => {
+      const seq = ++loadSeqRef.current;
       setSelectedTemplate(templateKey);
       setError(null);
       setSuccess(null);
-      setMessageId(crypto.randomUUID());
 
       if (!templateKey) {
+        const nextMsgId = crypto.randomUUID();
+        lastCommittedRef.current = {
+          templateKey: "",
+          subject: "",
+          body: "",
+          messageId: nextMsgId,
+        };
         setSubject("");
         setBody("");
+        setMessageId(nextMsgId);
+        setLoadingTemplate(false);
         return;
       }
 
       setLoadingTemplate(true);
       try {
         const res = await prepareDealEmailAction(dealId, templateKey);
+        if (seq !== loadSeqRef.current) return;
+
         if (res.ok && res.subject !== undefined && res.body !== undefined) {
+          const nextMsgId = crypto.randomUUID();
+          lastCommittedRef.current = {
+            templateKey,
+            subject: res.subject,
+            body: res.body,
+            messageId: nextMsgId,
+          };
+          setSelectedTemplate(templateKey);
           setSubject(res.subject);
           setBody(res.body);
+          setMessageId(nextMsgId);
+          setError(null);
         } else {
+          const prev = lastCommittedRef.current;
+          setSelectedTemplate(prev.templateKey);
+          setSubject(prev.subject);
+          setBody(prev.body);
+          setMessageId(prev.messageId);
           setError(res.error ?? labels.connectionError);
         }
       } catch {
+        if (seq !== loadSeqRef.current) return;
+        const prev = lastCommittedRef.current;
+        setSelectedTemplate(prev.templateKey);
+        setSubject(prev.subject);
+        setBody(prev.body);
+        setMessageId(prev.messageId);
         setError(labels.connectionError);
       } finally {
-        setLoadingTemplate(false);
+        if (seq === loadSeqRef.current) {
+          setLoadingTemplate(false);
+        }
       }
     },
     [dealId, labels.connectionError]
@@ -116,19 +185,36 @@ export function DealEmailComposer({
       try {
         const res = await sendDealEmailAction(null, formData);
         if (res.ok && res.delivered) {
+          const nextMsgId = crypto.randomUUID();
+          lastCommittedRef.current = {
+            templateKey: "",
+            subject: "",
+            body: "",
+            messageId: nextMsgId,
+          };
           setSuccess(res.message ?? null);
           setError(null);
           setSelectedTemplate("");
           setSubject("");
           setBody("");
-          setMessageId(crypto.randomUUID());
-        } else {
+          setMessageId(nextMsgId);
+          router.replace(`/deals/${dealId}`);
+        } else if (res.status === "failed") {
+          const nextMsgId = crypto.randomUUID();
+          lastCommittedRef.current = {
+            ...lastCommittedRef.current,
+            messageId: nextMsgId,
+          };
           setError(res.error ?? null);
-          setMessageId(crypto.randomUUID());
+          setMessageId(nextMsgId);
+        } else {
+          // For queued duplicates or validation errors, keep the same messageId.
+          setError(res.error ?? null);
         }
       } catch {
-        setError(labels.connectionError);
-        setMessageId(crypto.randomUUID());
+        // Reply may have been lost after the server sent the email: keep the
+        // same messageId so a retry cannot send a second copy.
+        setError(labels.sendConnectionError);
       }
     });
   }
@@ -232,7 +318,7 @@ export function DealEmailComposer({
                 maxLength={200}
                 required
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) => updateDraftSubject(e.target.value)}
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             </div>
@@ -251,7 +337,7 @@ export function DealEmailComposer({
                 maxLength={10000}
                 required
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
+                onChange={(e) => updateDraftBody(e.target.value)}
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             </div>

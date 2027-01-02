@@ -40,6 +40,7 @@ export interface PrepareEmailActionResult {
 export interface SendEmailActionResult {
   ok: boolean;
   delivered?: boolean;
+  status?: "queued" | "sent" | "failed";
   error?: string;
   message?: string;
 }
@@ -255,16 +256,26 @@ export async function sendDealEmailAction(
       body,
     });
     revalidatePath(`/deals/${dealId}`);
-    if (result.delivered) {
+    if (result.status === "sent") {
       return {
         ok: true,
         delivered: true,
+        status: "sent",
         message: t("deals.email.sentSuccess"),
+      };
+    }
+    if (result.status === "queued") {
+      return {
+        ok: false,
+        delivered: false,
+        status: "queued",
+        error: t("deals.email.mayHaveBeenSent"),
       };
     }
     return {
       ok: false,
       delivered: false,
+      status: "failed",
       error: t("deals.email.sendFailed"),
     };
   } catch (err) {

@@ -21,6 +21,7 @@ export interface MoveDealDialogProps {
   folders: MoveFolderOption[];
   rejectionReasons: string[];
   buttonSize?: "sm" | "default";
+  clearEmailParamOnMove?: boolean;
   labels: {
     trigger: string;
     title: string;
@@ -47,6 +48,7 @@ export function MoveDealDialog({
   folders,
   rejectionReasons,
   buttonSize = "default",
+  clearEmailParamOnMove = false,
   labels,
 }: MoveDealDialogProps) {
   const router = useRouter();
@@ -97,6 +99,8 @@ export function MoveDealDialog({
             router.push(
               `/deals/${dealId}?email=${encodeURIComponent(result.stageEmailTemplate)}`
             );
+          } else if (clearEmailParamOnMove) {
+            router.replace(`/deals/${dealId}`);
           }
         } else {
           setError(result.error ?? null);

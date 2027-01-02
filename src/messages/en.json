@@ -165,6 +165,8 @@
       "sendingButton": "Sending...",
       "sentSuccess": "Email sent.",
       "sendFailed": "The email wasn't sent",
+      "mayHaveBeenSent": "This email may already have been sent. Check the timeline before sending it again.",
+      "sendConnectionError": "Couldn't confirm that the email was sent. Check your connection and try again.",
       "invalidTemplate": "Choose a valid email template.",
       "invalidFolderForTemplate": "This template cannot be sent while the deal is in its current folder.",
       "templateNotFound": "This email template is not configured for your network.",

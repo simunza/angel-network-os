@@ -155,6 +155,7 @@ async function DealDetailContent({
                 currentFolderId={deal.folderId}
                 folders={moveFolders}
                 rejectionReasons={rejectionReasons}
+                clearEmailParamOnMove
                 labels={moveLabels}
               />
             ) : null}
@@ -334,6 +335,7 @@ async function DealDetailContent({
                   sendButton: t("deals.email.sendButton"),
                   sendingButton: t("deals.email.sendingButton"),
                   connectionError: t("deals.actions.connectionError"),
+                  sendConnectionError: t("deals.email.sendConnectionError"),
                 }}
               />
             </CardContent>

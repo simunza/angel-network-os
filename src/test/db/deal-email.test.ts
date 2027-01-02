@@ -3,6 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { auditLogs, emailTemplates, messages } from "@/db/schema";
+import { sendDealEmailAction } from "@/app/deals/actions";
+import * as sessionModule from "@/lib/auth/session";
 import {
   DealEmailError,
   prepareDealEmail,
@@ -16,6 +18,10 @@ import {
   createTestUser,
   createTestWorld,
 } from "./helpers";
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}));
 
 describe("prepareDealEmail and sendDealEmail", () => {
   beforeEach(() => {
@@ -365,5 +371,169 @@ describe("prepareDealEmail and sendDealEmail", () => {
       .where(eq(messages.id, failedMessageId));
     expect(failedRow.status).toBe("failed");
     expect(failedRow.toEmail).toBe("realrecipientco@example.org");
+  });
+
+  it("validates subject and body length limits, invested folder rule for admins, template network scoping, and queued duplicates", async () => {
+    const worldA = await createTestWorld("email-edge-a");
+    const worldB = await createTestWorld("email-edge-b");
+
+    const { userId: adminAId, actor: adminA } = await createTestUser(
+      worldA.network.id,
+      "admin-edge-a@example.org",
+      "admin"
+    );
+
+    const dealA = await createTestDeal(
+      worldA.network.id,
+      worldA.workingFolder.id,
+      "EdgeCo"
+    );
+
+    // Same template key in two networks with different text
+    await db.insert(emailTemplates).values([
+      {
+        networkId: worldB.network.id,
+        key: "shortlisted",
+        locale: "en",
+        subject: "NETWORK_B_SUBJECT",
+        body: "NETWORK_B_BODY",
+      },
+      {
+        networkId: worldA.network.id,
+        key: "shortlisted",
+        locale: "en",
+        subject: "NETWORK_A_SUBJECT {{company_name}}",
+        body: "NETWORK_A_BODY {{founder_name}}",
+      },
+    ]);
+
+    const prepared = await prepareDealEmail(adminA, {
+      dealId: dealA.id,
+      templateKey: "shortlisted",
+    });
+    expect(prepared.subject).toBe("NETWORK_A_SUBJECT EdgeCo");
+    expect(prepared.body).toBe("NETWORK_A_BODY Founder Person");
+
+    // Admin cannot send invested when deal is not in an invested folder
+    await expect(
+      prepareDealEmail(adminA, {
+        dealId: dealA.id,
+        templateKey: "invested",
+      })
+    ).rejects.toMatchObject({ code: "invalid_folder_for_template" });
+    await expect(
+      sendDealEmail(adminA, {
+        messageId: crypto.randomUUID(),
+        dealId: dealA.id,
+        templateKey: "invested",
+        subject: "Invested",
+        body: "Welcome",
+      })
+    ).rejects.toMatchObject({ code: "invalid_folder_for_template" });
+
+    // Subject empty / whitespace and > 200 chars refused
+    await expect(
+      sendDealEmail(adminA, {
+        messageId: crypto.randomUUID(),
+        dealId: dealA.id,
+        templateKey: "shortlisted",
+        subject: "   ",
+        body: "Valid body",
+      })
+    ).rejects.toMatchObject({ code: "invalid_subject" });
+    await expect(
+      sendDealEmail(adminA, {
+        messageId: crypto.randomUUID(),
+        dealId: dealA.id,
+        templateKey: "shortlisted",
+        subject: "a".repeat(201),
+        body: "Valid body",
+      })
+    ).rejects.toMatchObject({ code: "invalid_subject" });
+
+    // Body empty / whitespace and > 10,000 chars refused
+    await expect(
+      sendDealEmail(adminA, {
+        messageId: crypto.randomUUID(),
+        dealId: dealA.id,
+        templateKey: "shortlisted",
+        subject: "Valid subject",
+        body: "   ",
+      })
+    ).rejects.toMatchObject({ code: "invalid_body" });
+    await expect(
+      sendDealEmail(adminA, {
+        messageId: crypto.randomUUID(),
+        dealId: dealA.id,
+        templateKey: "shortlisted",
+        subject: "Valid subject",
+        body: "b".repeat(10001),
+      })
+    ).rejects.toMatchObject({ code: "invalid_body" });
+
+    // Repeating a messageId whose existing row is still queued sends nothing and reports queued
+    const queuedMessageId = crypto.randomUUID();
+    await db.insert(messages).values({
+      id: queuedMessageId,
+      networkId: worldA.network.id,
+      dealId: dealA.id,
+      templateKey: "shortlisted",
+      toEmail: dealA.founderEmail,
+      subject: "Already queued",
+      body: "Already queued body",
+      sentBy: adminAId,
+      status: "queued",
+    });
+
+    const sendSpy = vi.spyOn(sendModule, "sendTransactionalEmail");
+    const repeatRes = await sendDealEmail(adminA, {
+      messageId: queuedMessageId,
+      dealId: dealA.id,
+      templateKey: "shortlisted",
+      subject: "Already queued",
+      body: "Already queued body",
+    });
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(repeatRes).toEqual({
+      delivered: false,
+      duplicate: true,
+      status: "queued",
+    });
+
+    // Server action reports queued separately with the mayHaveBeenSent message
+    const sessionSpy = vi
+      .spyOn(sessionModule, "getCurrentSession")
+      .mockResolvedValue({
+        sessionId: "test-session",
+        actor: adminA,
+        user: {
+          id: adminAId,
+          email: "admin-edge-a@example.org",
+          name: "Admin A",
+          role: "admin",
+        },
+        network: {
+          id: worldA.network.id,
+          name: worldA.network.name,
+          slug: worldA.network.slug,
+        },
+      });
+    try {
+      const fd = new FormData();
+      fd.set("messageId", queuedMessageId);
+      fd.set("dealId", dealA.id);
+      fd.set("templateKey", "shortlisted");
+      fd.set("subject", "Already queued");
+      fd.set("body", "Already queued body");
+      const actionRes = await sendDealEmailAction(null, fd);
+      expect(actionRes.ok).toBe(false);
+      expect(actionRes.status).toBe("queued");
+      expect(actionRes.error).toBe(
+        "This email may already have been sent. Check the timeline before sending it again."
+      );
+      expect(sendSpy).not.toHaveBeenCalled();
+    } finally {
+      sessionSpy.mockRestore();
+    }
   });
 });
