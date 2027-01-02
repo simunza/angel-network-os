@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import {
   auditLogs,
@@ -7,11 +7,13 @@ import {
   portfolioCompanies,
   reports,
 } from "@/db/schema";
+import * as auditModule from "@/lib/audit";
 import {
   getDealDocumentForViewer,
   openDealDocument,
 } from "@/lib/deals/document-open";
 import { resetEnvCache } from "@/lib/env";
+import * as s3Module from "@/lib/storage/s3";
 import {
   createTestDeal,
   createTestDocument,
@@ -189,6 +191,18 @@ describe("openDealDocument and getDealDocumentForViewer", () => {
     expect(await openDealDocument(member, deck.id)).not.toBeNull();
     expect(await openDealDocument(member, financials.id)).toBeNull();
 
+    // Viewer page access check also enforces deck-only for ordinary members
+    const memberViewerDeck = await getDealDocumentForViewer(
+      member,
+      visibleDeal.id,
+      deck.id
+    );
+    expect(memberViewerDeck).not.toBeNull();
+    expect(memberViewerDeck!.document.id).toBe(deck.id);
+    expect(
+      await getDealDocumentForViewer(member, visibleDeal.id, financials.id)
+    ).toBeNull();
+
     // Portfolio user cannot open either
     expect(await openDealDocument(portfolio, deck.id)).toBeNull();
 
@@ -260,5 +274,40 @@ describe("openDealDocument and getDealDocumentForViewer", () => {
       .from(auditLogs)
       .where(eq(auditLogs.entityId, reportDoc.id));
     expect(logs).toHaveLength(0);
+  });
+
+  it("throws and returns no signed URL when writing the audit log fails", async () => {
+    const world = await createTestWorld("doc-audit-fail");
+    const { actor: analyst } = await createTestUser(
+      world.network.id,
+      "analyst@example.org",
+      "analyst"
+    );
+    const deal = await createTestDeal(
+      world.network.id,
+      world.inbox.id,
+      "AuditFailDeal"
+    );
+    const deck = await createTestDocument(
+      world.network.id,
+      deal.id,
+      "deck",
+      "deck.pdf"
+    );
+
+    const auditSpy = vi
+      .spyOn(auditModule, "writeAuditLog")
+      .mockRejectedValueOnce(new Error("audit write failed"));
+    const signSpy = vi.spyOn(s3Module, "getSignedDownloadUrl");
+
+    try {
+      await expect(openDealDocument(analyst, deck.id)).rejects.toThrow(
+        "audit write failed"
+      );
+      expect(signSpy).not.toHaveBeenCalled();
+    } finally {
+      auditSpy.mockRestore();
+      signSpy.mockRestore();
+    }
   });
 });

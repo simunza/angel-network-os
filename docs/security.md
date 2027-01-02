@@ -32,7 +32,9 @@ Founder access *(planned)* comes from a row in `deal_founders`, not only from th
 | Move a deal between folders | ✓ | ✓ | | | |
 | Reject a deal (with a reason) | ✓ | ✓ | | | |
 | Assign an analyst to a deal | ✓ | | | | |
-| Add and read private notes | ✓ | ✓ | Committee | | |
+| Read private notes | ✓ | ✓ | Committee | | |
+| Add private notes | ✓ | ✓ | Committee (current folder only) | | |
+| Read a deal's timeline | ✓ | ✓ | | | |
 | Email an applicant (`shortlisted`, `invited_to_pitch`, `more_information`, `rejected`) | ✓ | ✓ | | | |
 | Email an applicant (`invested`) | ✓ | | | | |
 | Open and close a committee review | ✓ | | | | |

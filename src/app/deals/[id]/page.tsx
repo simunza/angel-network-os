@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, FileText } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { AssignDealForm } from "@/components/deals/assign-deal-form";
+import { DealNotes } from "@/components/deals/deal-notes";
+import { MoveDealDialog } from "@/components/deals/move-deal-dialog";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +14,7 @@ import { getDeal } from "@/lib/deals/detail";
 import {
   formatDealAsk,
   formatDealDate,
+  formatDealDateTime,
   formatFileSize,
 } from "@/lib/deals/format";
 import { t } from "@/lib/i18n";
@@ -33,10 +37,34 @@ async function DealDetailContent({
     notFound();
   }
 
-  const { deal, documents, networkSettings } = result;
+  const {
+    deal,
+    documents,
+    notes,
+    timeline,
+    permissions,
+    assignees,
+    moveFolders,
+    rejectionReasons,
+    networkSettings,
+  } = result;
   const canViewPipeline = can(session.actor, "pipeline.view", {
     networkId: session.network.id,
   });
+
+  const moveLabels = {
+    trigger: t("deals.actions.moveButton"),
+    title: t("deals.actions.moveDialogTitle"),
+    toFolder: t("deals.actions.moveToLabel"),
+    chooseFolder: t("deals.actions.moveChooseFolder"),
+    reasonLabel: t("deals.actions.moveReasonLabel"),
+    chooseReason: t("deals.actions.moveChooseReason"),
+    membersWarning: t("deals.actions.moveMembersWarning"),
+    confirm: t("deals.actions.moveConfirm"),
+    moving: t("deals.actions.moveMoving"),
+    cancel: t("deals.actions.moveCancel"),
+    refresh: t("deals.actions.moveRefresh"),
+  };
 
   const location = [deal.city?.trim(), deal.country.trim()]
     .filter(Boolean)
@@ -76,9 +104,21 @@ async function DealDetailContent({
             </p>
           </div>
 
-          <p className="text-xl font-semibold tabular-nums sm:text-2xl">
-            {formatDealAsk(deal.askAmount, deal.currency)}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xl font-semibold tabular-nums sm:text-2xl">
+              {formatDealAsk(deal.askAmount, deal.currency)}
+            </p>
+            {permissions.canMove ? (
+              <MoveDealDialog
+                dealId={deal.id}
+                companyName={deal.companyName}
+                currentFolderId={deal.folderId}
+                folders={moveFolders}
+                rejectionReasons={rejectionReasons}
+                labels={moveLabels}
+              />
+            ) : null}
+          </div>
         </div>
 
         {/* Summary */}
@@ -165,6 +205,21 @@ async function DealDetailContent({
                 </div>
               ) : null}
             </dl>
+            {permissions.canAssign ? (
+              <div className="mt-5 border-t border-border pt-4">
+                <AssignDealForm
+                  dealId={deal.id}
+                  currentAssigneeId={deal.assignedToId}
+                  assignees={assignees}
+                  labels={{
+                    label: t("deals.actions.assignLabel"),
+                    unassigned: t("deals.unassignedOption"),
+                    save: t("deals.actions.assignSave"),
+                    saving: t("deals.actions.assignSaving"),
+                  }}
+                />
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -253,6 +308,106 @@ async function DealDetailContent({
             )}
           </CardContent>
         </Card>
+
+        {/* Private notes (staff + reviewing committees) */}
+        {permissions.canReadNotes ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("deals.actions.notesHeading")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DealNotes
+                dealId={deal.id}
+                canAddNote={permissions.canAddNote}
+                notes={notes.map((n) => ({
+                  id: n.id,
+                  body: n.body,
+                  authorName: n.authorName,
+                  folderName: n.folderName,
+                  dateLabel: formatDealDateTime(n.createdAt, networkSettings.timeZone),
+                }))}
+                labels={{
+                  visibility: t("deals.actions.notesVisibility"),
+                  placeholder: t("deals.actions.notePlaceholder"),
+                  submit: t("deals.actions.noteSubmit"),
+                  submitting: t("deals.actions.noteSubmitting"),
+                  empty: t("deals.actions.notesEmpty"),
+                }}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {/* Timeline (staff only) */}
+        {permissions.canReadTimeline ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("deals.actions.timelineHeading")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {timeline.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("deals.actions.timelineEmpty")}
+                </p>
+              ) : (
+                <ol className="divide-y divide-border">
+                  {timeline.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-medium text-foreground">
+                          {entry.kind === "submitted"
+                            ? t("deals.actions.timelineSubmitted")
+                            : entry.kind === "moved"
+                              ? entry.rejectionReason
+                                ? t("deals.actions.timelineMovedReason", {
+                                    from: entry.fromFolderName ?? "—",
+                                    to: entry.toFolderName ?? "—",
+                                    reason: entry.rejectionReason,
+                                  })
+                                : t("deals.actions.timelineMoved", {
+                                    from: entry.fromFolderName ?? "—",
+                                    to: entry.toFolderName ?? "—",
+                                  })
+                              : entry.kind === "assigned"
+                                ? entry.newAssigneeName
+                                  ? t("deals.actions.timelineAssigned", {
+                                      name: entry.newAssigneeName,
+                                    })
+                                  : t("deals.actions.timelineUnassigned")
+                                : entry.subject}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span>{entry.actorLabel}</span>
+                          {entry.kind === "email" ? (
+                            <Badge
+                              variant={
+                                entry.status === "failed"
+                                  ? "destructive"
+                                  : "outline"
+                              }
+                            >
+                              {t(`deals.actions.timelineEmailStatus.${entry.status}`)}
+                            </Badge>
+                          ) : null}
+                        </div>
+                      </div>
+                      <time className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {formatDealDateTime(entry.occurredAt, networkSettings.timeZone)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </AppShell>
   );

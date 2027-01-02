@@ -20,6 +20,8 @@ export type PermissionAction =
   | "deal.reject"
   | "deal.assign_analyst"
   | "deal.note"
+  | "deal.note_add"
+  | "deal.timeline_read"
   | "deal.email"
   | "review.manage"
   | "review.declare_conflict"
@@ -126,6 +128,7 @@ export function can(
     case "pipeline.view":
     case "deal.move":
     case "deal.reject":
+    case "deal.timeline_read":
     case "review.export_decision":
       return isStaff;
 
@@ -154,6 +157,16 @@ export function can(
 
     case "deal.note":
       return isStaff || (isMember && hasCommitteeAccess(actor, resource));
+
+    case "deal.note_add":
+      return (
+        isStaff ||
+        (isMember &&
+          Boolean(
+            resource.folderCommitteeId &&
+              actor.committeeIds.includes(resource.folderCommitteeId)
+          ))
+      );
 
     case "deal.email": {
       if (!isStaff) return false;

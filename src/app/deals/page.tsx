@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { MobileFilterDisclosure } from "@/components/deals/mobile-filter-disclosure";
+import { MoveDealDialog } from "@/components/deals/move-deal-dialog";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -114,6 +115,24 @@ async function DealsInboxContent({
     filters.assignee,
     filters.sort !== "newest" ? filters.sort : null,
   ].filter(Boolean).length;
+
+  const canMoveDeals = can(session.actor, "deal.move", {
+    networkId: session.network.id,
+  });
+
+  const moveLabels = {
+    trigger: t("deals.actions.moveButton"),
+    title: t("deals.actions.moveDialogTitle"),
+    toFolder: t("deals.actions.moveToLabel"),
+    chooseFolder: t("deals.actions.moveChooseFolder"),
+    reasonLabel: t("deals.actions.moveReasonLabel"),
+    chooseReason: t("deals.actions.moveChooseReason"),
+    membersWarning: t("deals.actions.moveMembersWarning"),
+    confirm: t("deals.actions.moveConfirm"),
+    moving: t("deals.actions.moveMoving"),
+    cancel: t("deals.actions.moveCancel"),
+    refresh: t("deals.actions.moveRefresh"),
+  };
 
   return (
     <AppShell
@@ -431,6 +450,19 @@ async function DealsInboxContent({
                           </dd>
                         </div>
                       </dl>
+                      {canMoveDeals ? (
+                        <div className="mt-3 flex justify-end border-t border-border pt-3">
+                          <MoveDealDialog
+                            dealId={deal.id}
+                            companyName={deal.companyName}
+                            currentFolderId={deal.folderId}
+                            folders={folders}
+                            rejectionReasons={options.rejectionReasons}
+                            buttonSize="sm"
+                            labels={moveLabels}
+                          />
+                        </div>
+                      ) : null}
                     </CardContent>
                   </Card>
                 </li>
@@ -460,6 +492,11 @@ async function DealsInboxContent({
                     <TableHead scope="col">{t("deals.colCountry")}</TableHead>
                     <TableHead scope="col">{t("deals.colAssignee")}</TableHead>
                     <TableHead scope="col">{t("deals.colReceived")}</TableHead>
+                    {canMoveDeals ? (
+                      <TableHead scope="col" className="text-right">
+                        {t("deals.actions.colActions")}
+                      </TableHead>
+                    ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -497,6 +534,19 @@ async function DealsInboxContent({
                       <TableCell className="tabular-nums">
                         {formatDealDate(deal.createdAt, networkSettings.timeZone)}
                       </TableCell>
+                      {canMoveDeals ? (
+                        <TableCell className="text-right">
+                          <MoveDealDialog
+                            dealId={deal.id}
+                            companyName={deal.companyName}
+                            currentFolderId={deal.folderId}
+                            folders={folders}
+                            rejectionReasons={options.rejectionReasons}
+                            buttonSize="sm"
+                            labels={moveLabels}
+                          />
+                        </TableCell>
+                      ) : null}
                     </TableRow>
                   ))}
                 </TableBody>
