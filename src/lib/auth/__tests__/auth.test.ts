@@ -1,30 +1,15 @@
-import { describe, expect, it } from "vitest";
-import {
-  MAGIC_LINK_TTL_MS,
-  SESSION_TTL_MS,
-  generateOpaqueToken,
-  hashToken,
-  sanitizeNextPath,
-} from "@/lib/auth/tokens";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clientIp } from "@/lib/auth/client-ip";
+import { sanitizeNextPath } from "@/lib/auth/next-path";
 import { createRateLimiter } from "@/lib/auth/rate-limit";
 import { extractCandidateSlug, resolveLinkBaseUrl } from "@/lib/auth/tenant";
+import {
+  DEVELOPMENT_SECRET,
+  getAuthSecret,
+  resetEnvCache,
+} from "@/lib/env";
 
-describe("auth tokens and helpers", () => {
-  it("generates unique opaque tokens and deterministic SHA-256 hashes", () => {
-    const t1 = generateOpaqueToken();
-    const t2 = generateOpaqueToken();
-    expect(t1).not.toBe(t2);
-    expect(t1.length).toBeGreaterThanOrEqual(32);
-    expect(hashToken(t1)).toBe(hashToken(t1));
-    expect(hashToken(t1)).not.toBe(hashToken(t2));
-    expect(hashToken(t1)).toHaveLength(64);
-  });
-
-  it("uses 15-minute magic links and 30-day sessions", () => {
-    expect(MAGIC_LINK_TTL_MS).toBe(15 * 60 * 1000);
-    expect(SESSION_TTL_MS).toBe(30 * 24 * 60 * 60 * 1000);
-  });
-
+describe("auth helpers", () => {
   it("sanitizes post-login redirect paths against open redirects", () => {
     expect(sanitizeNextPath("/deals/123?tab=notes")).toBe("/deals/123?tab=notes");
     expect(sanitizeNextPath("/admin/import")).toBe("/admin/import");
@@ -45,6 +30,40 @@ describe("auth tokens and helpers", () => {
   ])("keeps %j on the platform", (next) => {
     const target = new URL(sanitizeNextPath(next), "https://deals.example.org");
     expect(target.origin).toBe("https://deals.example.org");
+  });
+
+  it("extracts the first valid IPv4 or IPv6 address and rejects invalid text", () => {
+    expect(clientIp("203.0.113.7, 10.0.0.1")).toBe("203.0.113.7");
+    expect(clientIp(" 2001:db8::1 , 203.0.113.7 ")).toBe("2001:db8::1");
+    expect(clientIp("not-an-ip")).toBeNull();
+    expect(clientIp("")).toBeNull();
+    expect(clientIp(null)).toBeNull();
+    expect(clientIp(undefined)).toBeNull();
+  });
+});
+
+describe("auth secret", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetEnvCache();
+  });
+
+  it("throws in production when AUTH_SECRET uses the development default", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", DEVELOPMENT_SECRET);
+    resetEnvCache();
+    expect(() => getAuthSecret()).toThrow(
+      "Set AUTH_SECRET before running in production."
+    );
+  });
+
+  it("accepts a custom 32+ character secret in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AUTH_SECRET", "a-real-production-secret-with-at-least-32-chars");
+    resetEnvCache();
+    expect(getAuthSecret()).toBe(
+      "a-real-production-secret-with-at-least-32-chars"
+    );
   });
 });
 

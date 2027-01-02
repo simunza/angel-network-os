@@ -1,5 +1,6 @@
-import { and, eq, gt } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { and, eq, inArray } from "drizzle-orm";
+import { io } from "next/cache";
+import { headers } from "next/headers";
 import { db } from "@/db";
 import {
   committeeMembers,
@@ -9,11 +10,8 @@ import {
   sessions,
   users,
 } from "@/db/schema";
-import { getEnv } from "@/lib/env";
 import type { Actor } from "@/lib/permissions";
-import { SESSION_TTL_MS, generateOpaqueToken, hashToken } from "./tokens";
-
-export const SESSION_COOKIE_NAME = "an_session";
+import { getAuth } from "./better-auth";
 
 export interface AuthenticatedSession {
   sessionId: string;
@@ -31,48 +29,25 @@ export interface AuthenticatedSession {
   };
 }
 
-export async function createSession(
-  networkId: string,
-  userId: string
-): Promise<{ sessionId: string; expiresAt: Date }> {
-  const rawToken = generateOpaqueToken(32);
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-
-  const [created] = await db
-    .insert(sessions)
-    .values({
-      networkId,
-      userId,
-      tokenHash,
-      expiresAt,
-    })
-    .returning({ id: sessions.id });
-
-  const cookieStore = await cookies();
-  const { NODE_ENV } = getEnv();
-  cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: NODE_ENV === "production",
-    path: "/",
-    expires: expiresAt,
-  });
-
-  return { sessionId: created.id, expiresAt };
-}
-
 export async function getCurrentSession(): Promise<AuthenticatedSession | null> {
-  const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!rawToken) return null;
-
-  const tokenHash = hashToken(rawToken);
-  const now = new Date();
+  // Better Auth reads the clock, which Next.js doesn't allow while prerendering.
+  await io();
+  const requestHeaders = await headers();
+  const current = await getAuth()
+    .api.getSession({
+      headers: requestHeaders,
+      query: { disableRefresh: true },
+    })
+    .catch((err: unknown) => {
+      // The original error can hold the session token, and Next.js logs it.
+      throw new Error(
+        `Could not read the session: ${err instanceof Error ? err.name : "Error"}`
+      );
+    });
+  if (!current) return null;
 
   const [row] = await db
     .select({
-      sessionId: sessions.id,
       userId: users.id,
       userEmail: users.email,
       userName: users.name,
@@ -82,13 +57,12 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
       networkName: networks.name,
       networkSlug: networks.slug,
     })
-    .from(sessions)
-    .innerJoin(users, eq(sessions.userId, users.id))
-    .innerJoin(networks, eq(sessions.networkId, networks.id))
+    .from(users)
+    .innerJoin(networks, eq(users.networkId, networks.id))
     .where(
       and(
-        eq(sessions.tokenHash, tokenHash),
-        gt(sessions.expiresAt, now),
+        eq(users.networkId, current.session.networkId),
+        eq(users.authUserId, current.session.userId),
         eq(users.status, "active")
       )
     )
@@ -137,7 +111,7 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
   };
 
   return {
-    sessionId: row.sessionId,
+    sessionId: current.session.id,
     actor,
     user: {
       id: row.userId,
@@ -154,20 +128,24 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
 }
 
 export async function revokeCurrentSession(): Promise<void> {
-  const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (rawToken) {
-    const tokenHash = hashToken(rawToken);
-    await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
-  }
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  await getAuth().api.signOut({ headers: await headers() });
 }
 
+/** Call this in the same step that disables a user or changes their email. */
 export async function revokeAllUserSessions(
   networkId: string,
   userId: string
 ): Promise<void> {
-  await db
-    .delete(sessions)
-    .where(and(eq(sessions.networkId, networkId), eq(sessions.userId, userId)));
+  await db.delete(sessions).where(
+    and(
+      eq(sessions.networkId, networkId),
+      inArray(
+        sessions.authUserId,
+        db
+          .select({ id: users.authUserId })
+          .from(users)
+          .where(and(eq(users.id, userId), eq(users.networkId, networkId)))
+      )
+    )
+  );
 }

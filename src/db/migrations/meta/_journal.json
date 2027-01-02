@@ -15,6 +15,20 @@
       "when": 1798899780298,
       "tag": "0001_auth-users",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798900886671,
+      "tag": "0002_remove-old-sign-in",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798900904967,
+      "tag": "0003_better-auth",
+      "breakpoints": true
     }
   ]
 }

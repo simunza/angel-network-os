@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+export const DEVELOPMENT_SECRET = "dev-secret-change-me-at-least-32-chars";
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_URL: z.string().url().default("http://localhost:3000"),
-  AUTH_SECRET: z.string().min(16).default("dev-secret-change-me-at-least-32-chars"),
+  AUTH_SECRET: z.string().min(32).default(DEVELOPMENT_SECRET),
   DATABASE_URL: z
     .string()
     .min(1)
@@ -41,4 +43,13 @@ export function getEnv(): AppEnv {
 
 export function resetEnvCache(): void {
   cachedEnv = null;
+}
+
+/** Signs session cookies. The default is public, so production refuses it. */
+export function getAuthSecret(): string {
+  const { AUTH_SECRET, NODE_ENV } = getEnv();
+  if (NODE_ENV === "production" && AUTH_SECRET === DEVELOPMENT_SECRET) {
+    throw new Error("Set AUTH_SECRET before running in production.");
+  }
+  return AUTH_SECRET;
 }

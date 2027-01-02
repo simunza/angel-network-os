@@ -7,6 +7,8 @@ export default defineConfig({
     include: ["src/test/db/**/*.test.ts"],
     globalSetup: ["src/test/db/global-setup.ts"],
     fileParallelism: false,
+    // Lets tests replace next/headers inside Better Auth's cookie plugin.
+    server: { deps: { inline: ["better-auth"] } },
     env: {
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ??

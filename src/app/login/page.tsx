@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/session";
 import { resolvePublicNetwork } from "@/lib/auth/tenant";
-import { sanitizeNextPath } from "@/lib/auth/tokens";
+import { sanitizeNextPath } from "@/lib/auth/next-path";
 import { t } from "@/lib/i18n";
 import { LoginForm } from "./login-form";
 
